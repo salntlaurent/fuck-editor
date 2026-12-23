@@ -1,13 +1,22 @@
 package salntlaurent.fuckeditor.clipboard;
 
 import salntlaurent.fuckeditor.selection.Bounds;
+import salntlaurent.fuckeditor.world.TileData;
+import java.util.Map;
 
 public final class Clipboard {
     private final Bounds source;
     private final Point anchor;
     private final long[] blocks;
 
+    private final Map<Integer, TileData> tiles;
+
     public Clipboard(Bounds source, Point anchor, long[] blocks) {
+        this(source, anchor, blocks, Map.of());
+    }
+
+    public Clipboard(Bounds source, Point anchor, long[] blocks, Map<Integer, TileData> tiles) {
+        this.tiles = Map.copyOf(tiles);
         this.source = source;
         this.anchor = anchor;
         this.blocks = blocks;
@@ -41,6 +50,18 @@ public final class Clipboard {
     }
 
     public long block(int x, int y, int z, int turns) {
+        return blocks[index(x, y, z, turns)];
+    }
+
+    public Map<Integer, TileData> tiles() {
+        return tiles;
+    }
+
+    public TileData tile(int x, int y, int z, int turns) {
+        return tiles.isEmpty() ? null : tiles.get(index(x, y, z, turns));
+    }
+
+    private int index(int x, int y, int z, int turns) {
         int w = (int) source.width();
         int d = (int) source.depth();
         int index = switch (turns) {
@@ -50,6 +71,6 @@ public final class Clipboard {
             case 3 -> x * w + w - 1 - z;
             default -> throw new IllegalArgumentException();
         };
-        return blocks[y * w * d + index];
+        return y * w * d + index;
     }
 }

@@ -34,8 +34,8 @@ public final class Blocks {
             if (canonical < 0 || canonical >>> Block.DATA_BITS >= Block.LOWEST_CUSTOM_BLOCK_ID
                     || !states.containsKey(canonical) || states.get(canonical) != states.get(full)) continue;
             Block block = Block.fromFullId(canonical);
-            if (block instanceof BlockEntityHolder<?>) continue;
             fingerprints.put(canonical, states.get(full));
+            if (block instanceof BlockEntityHolder<?>) continue;
             if (block instanceof BlockDoor || !legacyIds && ids.containsKey(name)) continue;
             boolean first = ids.putIfAbsent(name, canonical) == null;
             if (first) {

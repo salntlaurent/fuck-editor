@@ -2,7 +2,6 @@ package salntlaurent.fuckeditor.world;
 
 import cn.nukkit.block.Block;
 import cn.nukkit.block.BlockID;
-import cn.nukkit.block.BlockEntityHolder;
 import cn.nukkit.block.BlockUnknown;
 import cn.nukkit.level.GlobalBlockPalette;
 import cn.nukkit.network.protocol.ProtocolInfo;
@@ -28,7 +27,7 @@ public final class BlockLayers {
         int id = full >>> Block.DATA_BITS;
         if (id >= Block.LOWEST_CUSTOM_BLOCK_ID || id == BlockID.INFO_UPDATE || id == BlockID.INFO_UPDATE2) return false;
         Block block = Block.fromFullId(full);
-        if (block instanceof BlockEntityHolder<?>) return false;
+
         if (exact(block, full)) return true;
         return GlobalBlockPalette.getPaletteByProtocol(ProtocolInfo.CURRENT_PROTOCOL).getLegacyToHashIdMap().containsKey(full);
     }

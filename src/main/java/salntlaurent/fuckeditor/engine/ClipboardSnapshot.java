@@ -6,6 +6,7 @@ import salntlaurent.fuckeditor.clipboard.Clipboard;
 import salntlaurent.fuckeditor.clipboard.Transfer;
 import salntlaurent.fuckeditor.selection.Bounds;
 import salntlaurent.fuckeditor.world.BlockLayers;
+import salntlaurent.fuckeditor.world.TileData;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -62,7 +63,7 @@ final class ClipboardSnapshot extends BlockSnapshot {
                 cursor++;
                 continue;
             }
-            long full = read(level, area.minX() + x, area.minY() + y, area.minZ() + z);
+            long full = read(level, area.minX() + x, area.minY() + y, area.minZ() + z, tiles, cursor);
             if (full == -1) return EditJob.Status.UNLOADED;
             if (full == BlockLayers.SKIP && !paste) skipped++;
             if (transfer.kind() == Transfer.Kind.COMPRESS) {
@@ -78,10 +79,21 @@ final class ClipboardSnapshot extends BlockSnapshot {
         }
         if (ready() && transfer.kind() != Transfer.Kind.PASTE) {
             if (transfer.kind() == Transfer.Kind.COMPRESS && !hasBlocks) return EditJob.Status.EMPTY;
-            store.accept(new Clipboard(area, transfer.anchor(), original));
+            store.accept(new Clipboard(area, transfer.anchor(), original, tiles));
             if (transfer.kind() != Transfer.Kind.CUT) return EditJob.Status.DONE;
         }
         return EditJob.Status.MORE;
+    }
+
+    @Override
+    TileData expectedTile(int x, int y, int z) {
+        return tiles.isEmpty() ? null : tiles.get(area.index(x, y, z));
+    }
+
+    @Override
+    TileData targetTile(int x, int y, int z) {
+        if (transfer.kind() == Transfer.Kind.CUT) return null;
+        return transfer.clipboard().tile(x - area.minX(), y - area.minY(), z - area.minZ(), transfer.turns());
     }
 
     @Override

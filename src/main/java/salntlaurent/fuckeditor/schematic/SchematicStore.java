@@ -18,9 +18,13 @@ final class SchematicStore {
     private final SchematicCodec codec;
     private final int limit;
     private final long maxBytes;
+    private final ImportPalette palette;
+    private final int maxVolume;
 
     SchematicStore(Path directory, Settings settings, Map<Integer, Integer> states) {
         this.directory = directory;
+        palette = new ImportPalette(states);
+        maxVolume = Math.min(settings.maxVolume(), 4_194_304);
         codec = new SchematicCodec(states, Math.min(settings.maxVolume(), 16_777_216));
         limit = settings.schematicLimit();
         maxBytes = settings.schematicFileMb() * 1024L * 1024;
@@ -48,13 +52,48 @@ final class SchematicStore {
         return List.copyOf(scan().keySet());
     }
 
-    record Result(String message, SchematicCodec.Data data) {
+    static boolean external(String filename) {
+        int dot = filename.lastIndexOf('.');
+        if (dot < 1 || !valid(filename.substring(0, dot))) return false;
+        String suffix = filename.substring(dot);
+        return suffix.equalsIgnoreCase(".schem") || suffix.equalsIgnoreCase(".mcstructure");
+    }
+
+    List<String> imports() throws IOException {
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return List.of();
+        try (var files = Files.list(directory)) {
+            return files.filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
+                    .map(file -> file.getFileName().toString()).filter(SchematicStore::external).sorted().limit(4096).toList();
+        }
+    }
+
+    record Result(String message, SchematicCodec.Data data, int skipped) {
+        Result(String key, SchematicCodec.Data data) {
+            this(key, data, 0);
+        }
+
         Result(String key) {
             this(key, null);
         }
     }
 
     Result execute(String action, String name, String target, Clipboard copy, String author) throws IOException {
+        if (action.equals("import")) {
+            if (!external(name) || !valid(target)) return new Result("schem-bad-name");
+            if (scan().containsKey(target)) return new Result("schem-exists");
+            var file = directory.resolve(name);
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return new Result("schem-missing");
+            if (Files.size(file) > maxBytes) return new Result("schem-size");
+            StructureImport.Result imported;
+            try {
+                imported = new StructureImport(palette, maxVolume).read(file);
+            } catch (IOException | RuntimeException error) {
+                return new Result("schem-invalid");
+            }
+            var saved = execute("save", target, "", imported.copy(), author);
+            if (!saved.message().equals("schem-saved")) return saved;
+            return new Result("schem-imported", new SchematicCodec.Data(imported.copy(), author, java.time.Instant.now(), imported.count()), imported.skipped());
+        }
         if (!valid(name) || action.equals("rename") && !valid(target)) return new Result("schem-bad-name");
         var files = scan();
         Path source = files.get(name);

@@ -8,6 +8,8 @@ import salntlaurent.fuckeditor.history.ChangeSet;
 import salntlaurent.fuckeditor.history.History;
 import salntlaurent.fuckeditor.selection.Move;
 import salntlaurent.fuckeditor.world.BlockLayers;
+import salntlaurent.fuckeditor.world.TileData;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -83,12 +85,14 @@ final class EditJob {
         int wx = (section.x() << 4) + x;
         int wz = (section.z() << 4) + z;
         long expected = snapshot == null ? 0 : snapshot.expected(wx, y, wz);
-        long current = reader.state(chunk, x, y, z);
+        long current = reader.state(chunk, x, y, z, source != null || snapshot instanceof ClipboardSnapshot || snapshot instanceof MoveSnapshot);
         if (expected == BlockLayers.SKIP || current == BlockLayers.SKIP) {
             skipped++;
             return expected == BlockLayers.SKIP || snapshot == null || kind == Transfer.Kind.PASTE;
         }
-        if (snapshot != null && expected != current) {
+        var tile = chunk.getTile(x, y, z);
+        TileData currentData = TileData.capture(tile);
+        if (snapshot != null && (expected != current || !Objects.equals(currentData, snapshot.expectedTile(wx, y, wz)))) {
             if (kind != Transfer.Kind.PASTE) return false;
             skipped++;
             return true;
@@ -102,18 +106,38 @@ final class EditJob {
             skipped++;
             return true;
         }
-        if (source != null && current != (action == History.Action.UNDO ? target : original)) {
+        TileData before = source == null ? currentData : source.previousTile();
+        TileData after = source != null ? source.targetTile() : snapshot == null ? null : snapshot.targetTile(wx, y, wz);
+        boolean undo = action == History.Action.UNDO;
+        if (source != null && (current != (undo ? target : original) || !Objects.equals(currentData, undo ? after : before))) {
             skipped++;
             return true;
         }
-        long next = action == History.Action.UNDO ? original : target;
-        if (current == next) return true;
+        long next = undo ? original : target;
+        TileData nextData = undo ? before : after;
+        if (current == next && Objects.equals(currentData, nextData)) return true;
+        boolean create = reader.holder(BlockLayers.base(next));
+        if (tile != null) tile.close();
         boolean deferred = applied.variable() || BlockLayers.extra(current) != 0 || BlockLayers.extra(next) != 0;
         if (!replace(level, chunk, wx, y, wz, current, next, deferred)) {
+            if (tile != null) TileData.place(chunk, wx, y, wz, current, currentData);
             skipped++;
             return snapshot == null;
         }
-        applied.record(section, local, original, target);
+        if (create && !TileData.place(chunk, wx, y, wz, next, nextData)) {
+            var failed = chunk.getTile(x, y, z);
+            if (failed != null) failed.close();
+            replace(level, chunk, wx, y, wz, next, current, true);
+            if (tile != null) TileData.place(chunk, wx, y, wz, current, currentData);
+            return false;
+        }
+        if (tile != null || create) {
+            updates.requireResend();
+            var installed = TileData.capture(chunk.getTile(x, y, z));
+            if (undo) before = installed;
+            else after = installed;
+        }
+        applied.record(section, local, original, target, before, after);
         changed++;
         updates.changed(section.x(), section.z());
         if (deferred) level.addLightUpdate(wx, y, wz);

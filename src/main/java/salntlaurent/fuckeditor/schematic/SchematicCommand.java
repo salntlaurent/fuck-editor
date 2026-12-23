@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 
 public final class SchematicCommand extends Command {
-    private static final List<String> ACTIONS = List.of("save", "load", "list", "delete", "rename", "info");
+    private static final List<String> ACTIONS = List.of("save", "load", "list", "delete", "rename", "info", "import");
     private final Messages messages;
     private final SchematicService service;
 
@@ -31,6 +31,9 @@ public final class SchematicCommand extends Command {
             var fresh = CommandParameter.newType(messages.text("schem-new"), CommandParamType.STRING);
             forms.put(action, switch (action) {
                 case "save" -> new CommandParameter[]{mode, fresh};
+                case "import" -> new CommandParameter[]{mode,
+                        CommandParameter.newEnum(messages.text("schem-file"), false, service.imports),
+                        CommandParameter.newType(messages.text("schem-new"), true, CommandParamType.STRING)};
                 case "rename" -> new CommandParameter[]{mode, existing, fresh};
                 case "list" -> new CommandParameter[]{mode, CommandParameter.newType(messages.text("schem-page"), true, CommandParamType.INT)};
                 default -> new CommandParameter[]{mode, existing};
@@ -56,7 +59,14 @@ public final class SchematicCommand extends Command {
                 return true;
             }
         }
-        if (!ACTIONS.contains(action) || args.length != (action.equals("rename") ? 3 : 2)) {
+        if (action.equals("import") && (args.length == 2 || args.length == 3)) {
+            if (!SchematicStore.external(args[1]) || args.length == 3 && !SchematicStore.valid(args[2])) {
+                messages.send(player, "schem-import-usage");
+            } else {
+                String target = args.length == 3 ? args[2] : args[1].substring(0, args[1].lastIndexOf('.'));
+                service.execute(player, action, args[1], target, 1);
+            }
+        } else if (!ACTIONS.contains(action) || args.length != (action.equals("rename") ? 3 : 2)) {
             messages.send(player, "usage", "usage", getUsage());
         } else if (!SchematicStore.valid(args[1]) || args.length == 3 && !SchematicStore.valid(args[2])) {
             messages.send(player, "schem-bad-name");

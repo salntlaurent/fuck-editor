@@ -2,6 +2,9 @@ package salntlaurent.fuckeditor.history;
 
 import salntlaurent.fuckeditor.engine.Plan;
 import salntlaurent.fuckeditor.selection.Move;
+import salntlaurent.fuckeditor.world.TileData;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,6 +17,9 @@ public final class ChangeSet {
     private boolean shiftSelection = true;
     private final List<Plan.Section> sections = new ArrayList<>();
     private final List<long[]> states = new ArrayList<>();
+    private record Tiles(TileData before, TileData after) {}
+    private final Map<Integer, Tiles> tiles = new HashMap<>();
+    private long tileBytes;
     private int size;
     private int cursor;
     private int firstSection;
@@ -52,7 +58,21 @@ public final class ChangeSet {
         shiftSelection = false;
     }
 
-    public void record(Plan.Section section, int local, long previous, long next) {
+    public TileData previousTile() {
+        var entry = tiles.isEmpty() ? null : tiles.get(cursor);
+        return entry == null ? null : entry.before();
+    }
+
+    public TileData targetTile() {
+        var entry = tiles.isEmpty() ? null : tiles.get(cursor);
+        return entry == null ? null : entry.after();
+    }
+
+    public void record(Plan.Section section, int local, long previous, long next, TileData before, TileData after) {
+        if (before != null || after != null) {
+            tiles.put(size, new Tiles(before, after));
+            tileBytes += 128L + (before == null ? 0 : before.size()) + (after == null ? 0 : after.size());
+        }
         Plan.Section last = sections.isEmpty() ? null : sections.getLast();
         if (last == null || local <= lastLocal || last.x() != section.x() || last.y() != section.y() || last.z() != section.z()) {
             last = new Plan.Section(section.x(), section.y(), section.z(), new long[64]);
@@ -88,6 +108,6 @@ public final class ChangeSet {
     }
 
     long bytes() {
-        return 256L + sections.size() * 600L + states.size() * (PAGE_SIZE * stride * Long.BYTES + 32L);
+        return tileBytes + 256L + sections.size() * 600L + states.size() * (PAGE_SIZE * stride * Long.BYTES + 32L);
     }
 }

@@ -31,6 +31,9 @@ public final class SchematicService implements Runnable, AutoCloseable {
     private final Settings settings;
     private final ClipboardService clipboard;
     private volatile List<String> names = List.of();
+    private volatile List<String> files = List.of();
+    private int refreshTicks;
+    final CommandEnum imports = new CommandEnum("FuckEditorImports", () -> files);
     final CommandEnum suggestions = new CommandEnum("FuckEditorSchematics", () -> names);
 
     public SchematicService(Path directory, Settings settings, Messages messages, ClipboardService clipboard,
@@ -45,7 +48,12 @@ public final class SchematicService implements Runnable, AutoCloseable {
     private boolean refresh() {
         try {
             var current = store.names();
+            var available = store.imports();
             replies.add(() -> {
+                if (!available.equals(files)) {
+                    files = available;
+                    imports.updateSoftEnum();
+                }
                 if (current.equals(names)) return;
                 names = current;
                 suggestions.updateSoftEnum();
@@ -68,7 +76,7 @@ public final class SchematicService implements Runnable, AutoCloseable {
             messages.send(player, "clipboard-empty");
             return;
         }
-        if ((action.equals("load") || action.equals("save")) && !clipboard.canLoad(player)) return;
+        if ((action.equals("load") || action.equals("save") || action.equals("import")) && !clipboard.canLoad(player)) return;
         busy.add(id);
         String author = player.getName();
         worker.execute(() -> {
@@ -104,7 +112,7 @@ public final class SchematicService implements Runnable, AutoCloseable {
         }
         if (data != null && !clipboard.load(player, previous, data.copy())) return;
         messages.send(player, result.message(), "name", name, "target", target,
-                "limit", settings.schematicLimit(), "mb", settings.schematicFileMb());
+                "limit", settings.schematicLimit(), "mb", settings.schematicFileMb(), "skipped", result.skipped());
     }
 
     private void list(Player player, int page) {
@@ -125,6 +133,10 @@ public final class SchematicService implements Runnable, AutoCloseable {
 
     @Override
     public void run() {
+        if (++refreshTicks >= 100) {
+            refreshTicks = 0;
+            if (busy.isEmpty()) worker.execute(this::refresh);
+        }
         Runnable reply;
         while ((reply = replies.poll()) != null) reply.run();
     }

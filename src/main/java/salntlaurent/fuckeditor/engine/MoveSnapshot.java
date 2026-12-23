@@ -4,10 +4,14 @@ import cn.nukkit.level.Level;
 import salntlaurent.fuckeditor.selection.Bounds;
 import salntlaurent.fuckeditor.selection.Move;
 import salntlaurent.fuckeditor.world.BlockLayers;
+import salntlaurent.fuckeditor.world.TileData;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.BitSet;
 
 final class MoveSnapshot extends BlockSnapshot {
     private final Move move;
+    private final Map<Integer, TileData> destinationTiles = new HashMap<>();
     private final long[] original;
     private final long[] destination;
     private final BitSet blocked = new BitSet();
@@ -39,8 +43,8 @@ final class MoveSnapshot extends BlockSnapshot {
             int x = cursor % width;
             int z = cursor / width % depth;
             int y = cursor / width / depth;
-            long a = read(level, from.minX() + x, from.minY() + y, from.minZ() + z);
-            long b = read(level, to.minX() + x, to.minY() + y, to.minZ() + z);
+            long a = read(level, from.minX() + x, from.minY() + y, from.minZ() + z, tiles, cursor);
+            long b = read(level, to.minX() + x, to.minY() + y, to.minZ() + z, destinationTiles, cursor);
             if (a == -1 || b == -1) return EditJob.Status.UNLOADED;
             if (a == BlockLayers.SKIP || b == BlockLayers.SKIP) {
                 blocked.set(chain(to.minX() + x, to.minY() + y, to.minZ() + z));
@@ -57,6 +61,15 @@ final class MoveSnapshot extends BlockSnapshot {
         if (stepY > 0) y = from.minY() + Math.floorMod(y - from.minY(), stepY);
         if (stepZ > 0) z = from.minZ() + Math.floorMod(z - from.minZ(), stepZ);
         return from.index(x, y, z);
+    }
+
+    TileData expectedTile(int x, int y, int z) {
+        if (tiles.isEmpty() && destinationTiles.isEmpty()) return null;
+        return move.to().contains(x, y, z) ? destinationTiles.get(move.to().index(x, y, z)) : tiles.get(move.from().index(x, y, z));
+    }
+
+    TileData targetTile(int x, int y, int z) {
+        return !tiles.isEmpty() && move.to().contains(x, y, z) ? tiles.get(move.to().index(x, y, z)) : null;
     }
 
     long expected(int x, int y, int z) {
