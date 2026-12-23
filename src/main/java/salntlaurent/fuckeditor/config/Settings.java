@@ -1,0 +1,30 @@
+package salntlaurent.fuckeditor.config;
+
+import cn.nukkit.plugin.PluginBase;
+import cn.nukkit.utils.Config;
+import java.util.concurrent.TimeUnit;
+
+public record Settings(
+        boolean outline,
+        int maxVolume,
+        int maxChunks,
+        int maxJobs,
+        long tickBudgetNanos,
+        int maxBlocksPerTick,
+        int pauseBelowTps
+) {
+    public static Settings load(PluginBase plugin) {
+        plugin.saveDefaultConfig();
+        Config config = plugin.getConfig();
+        int milliseconds = Math.clamp(config.getInt("edit.milliseconds-per-tick", 3), 1, 40);
+        return new Settings(
+                config.getBoolean("selection.outline", true),
+                Math.max(1, config.getInt("edit.max-volume", 1000000)),
+                Math.clamp(config.getInt("edit.max-chunks", 256), 1, 4096),
+                Math.clamp(config.getInt("edit.max-jobs", 8), 1, 32),
+                TimeUnit.MILLISECONDS.toNanos(milliseconds),
+                Math.max(1, config.getInt("edit.max-blocks-per-tick", 4096)),
+                Math.clamp(config.getInt("edit.pause-below-tps", 17), 0, 20)
+        );
+    }
+}

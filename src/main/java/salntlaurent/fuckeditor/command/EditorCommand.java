@@ -4,7 +4,7 @@ import cn.nukkit.Player;
 import cn.nukkit.command.Command;
 import cn.nukkit.command.CommandSender;
 import cn.nukkit.command.data.CommandParameter;
-import salntlaurent.fuckeditor.Messages;
+import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.engine.EditQueue;
 import salntlaurent.fuckeditor.engine.Plan;
 import salntlaurent.fuckeditor.selection.Selections;
@@ -30,7 +30,7 @@ public final class EditorCommand extends Command {
             default -> Plan.Shape.valueOf(name.toUpperCase(Locale.ROOT));
         };
         setPermission(shape == null ? "fuckeditor.selection" : "fuckeditor.edit");
-        setPermissionMessage(messages.text("prefix") + messages.text("denied"));
+        setPermissionMessage(messages.chat("denied"));
         String argument = messages.text("argument");
         setUsage("//" + name + (shape == null ? "" : " <" + argument + ">"));
         setCommandParameters(Map.of("default", shape == null ? new CommandParameter[0]

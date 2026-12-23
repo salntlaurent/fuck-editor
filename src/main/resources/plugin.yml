@@ -1,5 +1,5 @@
 name: FuckEditor
-main: salntlaurent.fuckeditor.FuckEditor
+main: salntlaurent.fuckeditor.Main
 version: 0.1.0-SNAPSHOT
 api: ["1.0.0"]
 depend: ["FormConstructor"]

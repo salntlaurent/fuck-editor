@@ -12,7 +12,7 @@ import cn.nukkit.item.Item;
 import cn.nukkit.item.ItemID;
 import cn.nukkit.math.Vector3;
 import cn.nukkit.nbt.tag.CompoundTag;
-import salntlaurent.fuckeditor.Messages;
+import salntlaurent.fuckeditor.config.Messages;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
