@@ -23,7 +23,7 @@ public final class Main extends PluginBase {
         selections = new Selections(messages, settings.outline());
         queue = new EditQueue(settings, messages);
         getServer().getPluginManager().registerEvents(selections, this);
-        for (String name : List.of("wand", "pos1", "pos2", "set", "walls", "faces")) {
+        for (String name : List.of("wand", "pos1", "pos2", "deselect", "set", "walls", "faces")) {
             var command = new EditorCommand(name, messages, selections, queue, blocks);
             commands.add(command);
             getServer().getCommandMap().register("fuckeditor", command);

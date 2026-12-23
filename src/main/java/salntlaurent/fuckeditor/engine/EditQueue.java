@@ -6,7 +6,6 @@ import java.util.ArrayDeque;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
-import java.util.function.Consumer;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
 import salntlaurent.fuckeditor.selection.Bounds;
@@ -23,7 +22,7 @@ public final class EditQueue implements Runnable {
         this.messages = messages;
     }
 
-    public void submit(Player player, Bounds area, Plan.Shape shape, int target, String name, Consumer<Player> onSuccess) {
+    public void submit(Player player, Bounds area, Plan.Shape shape, int target, String name) {
         if (!area.fits(settings.maxVolume(), settings.maxChunks())) {
             messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
         } else if (jobs.stream().anyMatch(job -> job.owner.equals(player.getUniqueId()))) {
@@ -32,7 +31,7 @@ public final class EditQueue implements Runnable {
             messages.send(player, "queue");
         } else {
             var plan = CompletableFuture.supplyAsync(() -> Plan.prepare(area, shape), worker);
-            jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), target, plan, onSuccess));
+            jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), target, plan));
             messages.send(player, "start", "block", name);
         }
     }
@@ -63,10 +62,7 @@ public final class EditQueue implements Runnable {
                 switch (job.apply(player.getLevel(), batch, deadline)) {
                     case MORE -> jobs.addLast(job);
                     case UNLOADED -> messages.send(player, "unloaded", "count", job.changed);
-                    case DONE -> {
-                        job.onSuccess.accept(player);
-                        messages.send(player, "done", "count", job.changed, "skipped", job.skipped);
-                    }
+                    case DONE -> messages.send(player, "done", "count", job.changed, "skipped", job.skipped);
                 }
             } catch (RuntimeException error) {
                 server.getLogger().logException(error);

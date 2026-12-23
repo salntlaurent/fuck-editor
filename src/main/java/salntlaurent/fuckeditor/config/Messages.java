@@ -7,18 +7,20 @@ import java.io.File;
 
 public final class Messages {
     private final Config config;
+    private final Config defaults = new Config(Config.YAML);
 
-    private Messages(File folder) {
-        config = new Config(new File(folder, "message.yml"), Config.YAML);
+    private Messages(PluginBase plugin) {
+        config = new Config(new File(plugin.getDataFolder(), "message.yml"), Config.YAML);
+        defaults.load(plugin.getResource("message.yml"));
     }
 
     public static Messages load(PluginBase plugin) {
         plugin.saveResource("message.yml", false);
-        return new Messages(plugin.getDataFolder());
+        return new Messages(plugin);
     }
 
     public String text(String key) {
-        return config.getString(key, key);
+        return config.getString(key, defaults.getString(key, key));
     }
 
     public String chat(String key, Object... values) {

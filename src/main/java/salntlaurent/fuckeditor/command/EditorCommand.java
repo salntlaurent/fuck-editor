@@ -26,7 +26,7 @@ public final class EditorCommand extends Command {
         this.queue = queue;
         this.blocks = blocks;
         shape = switch (name) {
-            case "wand", "pos1", "pos2" -> null;
+            case "wand", "pos1", "pos2", "deselect" -> null;
             default -> Plan.Shape.valueOf(name.toUpperCase(Locale.ROOT));
         };
         setPermission(shape == null ? "fuckeditor.selection" : "fuckeditor.edit");
@@ -47,14 +47,17 @@ public final class EditorCommand extends Command {
         if (args.length != (shape == null ? 0 : 1)) {
             messages.send(player, "usage", "usage", getUsage());
         } else if (shape == null) {
-            if (getName().equals("wand")) selections.give(player);
-            else selections.select(player, player, getName().equals("pos1"));
+            switch (getName()) {
+                case "wand" -> selections.give(player);
+                case "pos1", "pos2" -> selections.select(player, player, getName().equals("pos1"));
+                case "deselect" -> messages.send(player, selections.clear(player) ? "deselected" : "no-selection");
+            }
         } else {
             var bounds = selections.bounds(player);
             Integer block = blocks.resolve(args[0]);
             if (block == null) messages.send(player, "unknown");
             else if (bounds == null) messages.send(player, "missing");
-            else queue.submit(player, bounds, shape, block, args[0], selections.clearOnSuccess(player));
+            else queue.submit(player, bounds, shape, block, args[0]);
         }
         return true;
     }

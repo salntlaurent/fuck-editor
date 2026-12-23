@@ -16,7 +16,6 @@ import salntlaurent.fuckeditor.config.Messages;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 public final class Selections implements Listener {
     private static final String TAG = "fuckeditor_wand";
@@ -54,13 +53,10 @@ public final class Selections implements Listener {
                 Math.max(a.x,b.x), Math.max(a.y,b.y), Math.max(a.z,b.z));
     }
 
-    public Consumer<Player> clearOnSuccess(Player player) {
-        Points selected = points.get(player.getUniqueId());
-        return owner -> {
-            if (points.get(owner.getUniqueId()) != selected) return;
-            points.remove(owner.getUniqueId());
-            outline.clearOutline(owner);
-        };
+    public boolean clear(Player player) {
+        boolean selected = points.remove(player.getUniqueId()) != null;
+        outline.clearOutline(player);
+        return selected;
     }
 
     public void select(Player player, Vector3 pos, boolean first) {
@@ -107,8 +103,7 @@ public final class Selections implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void change(EntityLevelChangeEvent event) {
         if (event.getEntity() instanceof Player player && real(player)) {
-            points.remove(player.getUniqueId());
-            outline.clearOutline(player);
+            clear(player);
         }
     }
 
