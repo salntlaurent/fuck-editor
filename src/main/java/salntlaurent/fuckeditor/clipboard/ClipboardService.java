@@ -43,6 +43,24 @@ public final class ClipboardService implements Listener, Runnable {
         return buffers.get(player.getUniqueId());
     }
 
+    public boolean canLoad(Player player) {
+        if (previewing(player)) {
+            messages.send(player, "paste-active");
+            return false;
+        }
+        return queue.available(player);
+    }
+
+    public boolean load(Player player, Clipboard previous, Clipboard copy) {
+        if (previous != buffer(player)) {
+            messages.send(player, "schem-changed");
+            return false;
+        }
+        if (!canLoad(player)) return false;
+        buffers.put(player.getUniqueId(), copy);
+        return true;
+    }
+
     public boolean previewing(Player player) {
         return previews.containsKey(player.getUniqueId());
     }

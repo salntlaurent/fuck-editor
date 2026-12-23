@@ -18,3 +18,7 @@ brush:
   max-radius: 12
   cooldown-ticks: 6
   preview: true
+schematics:
+  max-files: 256
+  max-file-mb: 16
+  page-size: 10

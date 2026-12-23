@@ -9,6 +9,7 @@ import cn.nukkit.level.GlobalBlockPalette;
 import cn.nukkit.level.format.leveldb.BlockStateMapping;
 import cn.nukkit.network.protocol.ProtocolInfo;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -18,6 +19,7 @@ import java.util.TreeSet;
 public final class Blocks {
     private final Map<String, Integer> ids = new TreeMap<>();
     private final CommandEnum suggestions;
+    private final Map<Integer, Integer> fingerprints = new HashMap<>();
 
     public Blocks(boolean legacyIds) {
         Set<String> choices = new TreeSet<>();
@@ -29,10 +31,11 @@ public final class Blocks {
             var state = mapping.getState(states.get(full));
             String name = state.getVanillaState().getString("name");
             if (!name.startsWith("minecraft:") || name.startsWith("minecraft:info_update")) continue;
-            if (!legacyIds && ids.containsKey(name)) continue;
             Block block = Block.fromFullId(full);
             if (block == null || block instanceof BlockUnknown || block instanceof BlockEntityHolder<?>
-                    || block instanceof BlockDoor || block.getFullId() != full) continue;
+                    || block.getFullId() != full) continue;
+            fingerprints.put(full, states.get(full));
+            if (block instanceof BlockDoor || !legacyIds && ids.containsKey(name)) continue;
             boolean first = ids.putIfAbsent(name, full) == null;
             if (first) {
                 String shortName = name.substring(10);
@@ -59,6 +62,10 @@ public final class Blocks {
         ids.put("0", 0);
         choices.addAll(List.of("air", "minecraft:air", "0"));
         suggestions = new CommandEnum("FuckEditorBlock", List.copyOf(choices), true);
+    }
+
+    public Map<Integer, Integer> fingerprints() {
+        return Map.copyOf(fingerprints);
     }
 
     public Integer resolve(String name) {

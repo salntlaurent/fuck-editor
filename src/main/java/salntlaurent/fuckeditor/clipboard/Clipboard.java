@@ -13,6 +13,14 @@ public final class Clipboard {
         this.blocks = blocks;
     }
 
+    public Bounds relativeBounds() {
+        return bounds(new Point(0, 0, 0), 0);
+    }
+
+    public int block(int index) {
+        return blocks[index];
+    }
+
     public Bounds bounds(Point at, int turns) {
         int x = anchor.x() - source.minX();
         int z = anchor.z() - source.minZ();

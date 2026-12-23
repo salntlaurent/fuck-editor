@@ -19,7 +19,10 @@ public record Settings(
         int confirmDelay,
         int brushRadius,
         int brushCooldown,
-        boolean brushPreview
+        boolean brushPreview,
+        int schematicLimit,
+        int schematicFileMb,
+        int schematicPageSize
 ) {
     public static Settings load(PluginBase plugin) {
         plugin.saveDefaultConfig();
@@ -40,7 +43,10 @@ public record Settings(
                 Math.clamp(config.getInt("clipboard.confirm-delay-ticks", 8), 4, 60),
                 Math.clamp(config.getInt("brush.max-radius", 12), 1, 48),
                 Math.clamp(config.getInt("brush.cooldown-ticks", 6), 0, 1200),
-                config.getBoolean("brush.preview", true)
+                config.getBoolean("brush.preview", true),
+                Math.clamp(config.getInt("schematics.max-files", 256), 1, 4096),
+                Math.clamp(config.getInt("schematics.max-file-mb", 16), 1, 128),
+                Math.clamp(config.getInt("schematics.page-size", 10), 1, 30)
         );
     }
 }

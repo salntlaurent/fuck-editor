@@ -13,6 +13,8 @@ import salntlaurent.fuckeditor.config.Settings;
 import salntlaurent.fuckeditor.engine.EditQueue;
 import salntlaurent.fuckeditor.figure.FigureCommand;
 import salntlaurent.fuckeditor.figure.FigureType;
+import salntlaurent.fuckeditor.schematic.SchematicCommand;
+import salntlaurent.fuckeditor.schematic.SchematicService;
 import salntlaurent.fuckeditor.selection.Selections;
 import salntlaurent.fuckeditor.world.Blocks;
 import java.util.ArrayList;
@@ -23,6 +25,7 @@ public final class Main extends PluginBase {
     private Selections selections;
     private EditQueue queue;
     private ClipboardService clipboard;
+    private SchematicService schematics;
 
     @Override
     public void onEnable() {
@@ -32,6 +35,9 @@ public final class Main extends PluginBase {
         selections = new Selections(messages, settings.outline());
         queue = new EditQueue(settings, messages, selections);
         clipboard = new ClipboardService(settings, messages, selections, queue);
+        schematics = new SchematicService(getDataFolder().toPath().resolve("schematics"), settings, messages, clipboard, blocks.fingerprints());
+        commands.add(new SchematicCommand(messages, schematics));
+        getServer().getScheduler().scheduleRepeatingTask(this, schematics, 1);
         getServer().getPluginManager().registerEvents(clipboard, this);
         BrushService brushes = new BrushService(settings, messages, selections, clipboard, queue);
         getServer().getPluginManager().registerEvents(brushes, this);
@@ -57,6 +63,7 @@ public final class Main extends PluginBase {
 
     @Override
     public void onDisable() {
+        if (schematics != null) schematics.close();
         if (queue != null) queue.close();
         if (clipboard != null) clipboard.close();
         if (selections != null) selections.close();
