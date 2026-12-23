@@ -9,6 +9,9 @@ import cn.nukkit.event.entity.EntityLevelChangeEvent;
 import cn.nukkit.event.player.PlayerInteractEvent;
 import cn.nukkit.event.player.PlayerQuitEvent;
 import cn.nukkit.item.Item;
+import cn.nukkit.item.ItemID;
+import cn.nukkit.item.ItemShovelWood;
+import cn.nukkit.nbt.tag.CompoundTag;
 import salntlaurent.fuckeditor.clipboard.Aim;
 import salntlaurent.fuckeditor.clipboard.ClipboardService;
 import salntlaurent.fuckeditor.clipboard.Point;
@@ -23,6 +26,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class BrushService implements Listener, Runnable {
+    private static final String TAG = "fuckeditor_brush";
     private final Map<UUID, Binding> bindings = new HashMap<>();
     private final Settings settings;
     private final Messages messages;
@@ -31,24 +35,15 @@ public final class BrushService implements Listener, Runnable {
     private final EditQueue queue;
 
     private static final class Binding {
-        final Item item;
-        final int slot;
         final int radius;
         final int strength;
         Bounds displayed;
         int refreshed;
         Integer lastUse;
 
-        Binding(Player player, int radius, int strength) {
-            item = player.getInventory().getItemInHand().clone();
-            slot = player.getInventory().getHeldItemIndex();
+        Binding(int radius, int strength) {
             this.radius = radius;
             this.strength = strength;
-        }
-
-        boolean held(Player player) {
-            var inventory = player.getInventory();
-            return inventory.getHeldItemIndex() == slot && item.equals(inventory.getItemInHand(), true, true);
         }
     }
 
@@ -60,12 +55,21 @@ public final class BrushService implements Listener, Runnable {
         this.queue = queue;
     }
 
-    void bind(Player player, String mode, int radius, int strength) {
-        Item item = player.getInventory().getItemInHand();
-        if (item.isNull() || Selections.isWand(item)) {
-            messages.send(player, "brush-item");
-            return;
-        }
+    private static boolean isBrush(Item item) {
+        return item != null && item.getId() == ItemID.WOODEN_SHOVEL && item.hasCompoundTag()
+                && item.getNamedTag().getByte(TAG) == 1;
+    }
+
+    private boolean ensureBrush(Player player) {
+        var inventory = player.getInventory();
+        if (inventory.getContents().values().stream().anyMatch(BrushService::isBrush)) return true;
+        Item shovel = new ItemShovelWood();
+        shovel.setNamedTag(new CompoundTag().putByte(TAG, 1));
+        shovel.setCustomName(messages.text("brush-name"));
+        return inventory.addItem(shovel).length == 0;
+    }
+
+    void activate(Player player, String mode, int radius, int strength) {
         if (radius == 0 && clipboard.buffer(player) == null) {
             messages.send(player, "clipboard-empty");
             return;
@@ -74,10 +78,14 @@ public final class BrushService implements Listener, Runnable {
             messages.send(player, "paste-active");
             return;
         }
-        Binding binding = new Binding(player, radius, strength);
+        if (!ensureBrush(player)) {
+            messages.send(player, "full");
+            return;
+        }
+        Binding binding = new Binding(radius, strength);
         Binding old = bindings.put(player.getUniqueId(), binding);
         if (old != null) hide(player, old, true);
-        messages.send(player, "brush-bound", "type", mode);
+        messages.send(player, "brush-active", "type", mode);
     }
 
     void off(Player player) {
@@ -100,7 +108,7 @@ public final class BrushService implements Listener, Runnable {
         Player player = event.getPlayer();
         Binding binding = bindings.get(player.getUniqueId());
         if (binding == null || !Selections.real(player) || !player.hasPermission("fuckeditor.edit")
-                || clipboard.previewing(player) || !binding.held(player)) return;
+                || clipboard.previewing(player) || !isBrush(player.getInventory().getItemInHand())) return;
         event.setCancelled(true);
         int tick = player.getServer().getTick();
         if (binding.lastUse != null && tick - binding.lastUse < settings.brushCooldown()) return;
@@ -127,7 +135,8 @@ public final class BrushService implements Listener, Runnable {
         bindings.forEach((id, binding) -> {
             Player player = server.getPlayer(id).orElse(null);
             if (!Selections.real(player)) return;
-            if (clipboard.previewing(player) || !player.hasPermission("fuckeditor.edit") || !binding.held(player)) {
+            if (clipboard.previewing(player) || !player.hasPermission("fuckeditor.edit")
+                    || !isBrush(player.getInventory().getItemInHand())) {
                 hide(player, binding, true);
                 return;
             }

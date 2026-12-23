@@ -55,7 +55,7 @@ public final class BrushCommand extends Command {
         if (mode.equals("off") && args.length == 1) {
             brushes.off(player);
         } else if (mode.equals("clipboard") && args.length == 1) {
-            brushes.bind(player, mode, 0, 0);
+            brushes.activate(player, mode, 0, 0);
         } else if (mode.equals("smooth") && (args.length == 2 || args.length == 3)
                 || mode.equals("gravity") && args.length == 2) {
             int radius = number(args[1]);
@@ -63,7 +63,7 @@ public final class BrushCommand extends Command {
             if (radius < 1 || radius > maxRadius || strength < 1 || strength > Terrain.MAX_STRENGTH) {
                 messages.send(player, "brush-size", "max", maxRadius, "strength", Terrain.MAX_STRENGTH);
             } else {
-                brushes.bind(player, mode, radius, mode.equals("gravity") ? 0 : strength);
+                brushes.activate(player, mode, radius, mode.equals("gravity") ? 0 : strength);
             }
         } else {
             messages.send(player, "usage", "usage", getUsage());
