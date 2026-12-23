@@ -10,6 +10,7 @@ final class EditJob {
     final int world;
     final int target;
     final CompletableFuture<Plan> future;
+    final ChunkUpdates updates;
     int changed;
     int skipped;
     private int checked;
@@ -21,6 +22,7 @@ final class EditJob {
         this.world = world;
         this.target = target;
         this.future = future;
+        this.updates = new ChunkUpdates(owner);
     }
 
     enum Status { MORE, DONE, UNLOADED }
@@ -48,6 +50,7 @@ final class EditJob {
                     } else if (chunk.getFullBlock(x, y, z) != target
                             && level.setBlock((s.x() << 4) + x, y, (s.z() << 4) + z, Block.fromFullId(target), false, true)) {
                         changed++;
+                        updates.changed(s.x(), s.z());
                     }
                     bits &= bits - 1;
                     s.mask()[word] = bits;
@@ -57,6 +60,9 @@ final class EditJob {
             }
             index++;
             word = 0;
+            if (index == sections.size() || sections.get(index).x() != s.x() || sections.get(index).z() != s.z()) {
+                updates.flush(level);
+            }
         }
         return Status.DONE;
     }

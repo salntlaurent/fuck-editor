@@ -47,7 +47,19 @@ public final class EditQueue implements Runnable {
             Player player = server.getPlayer(job.owner).orElse(null);
             if (!Selections.real(player) || player.getLevel().getId() != job.world || !player.hasPermission("fuckeditor.edit")) {
                 job.future.cancel(false);
+                job.updates.flush(server.getLevel(job.world));
                 if (Selections.real(player)) messages.send(player, "failed", "count", job.changed);
+                continue;
+            }
+            if (job.updates.waiting()) {
+                if (job.updates.sent(player)) {
+                    messages.send(player, "done", "count", job.changed, "skipped", job.skipped);
+                } else if (job.updates.timedOut(server.getTick())) {
+                    messages.send(player, "sync-pending", "count", job.changed, "skipped", job.skipped);
+                } else {
+                    jobs.addLast(job);
+                    idle++;
+                }
                 continue;
             }
             if (!job.future.isDone() || server.getTicksPerSecond() < settings.pauseBelowTps()) {
@@ -61,10 +73,21 @@ public final class EditQueue implements Runnable {
             try {
                 switch (job.apply(player.getLevel(), batch, deadline)) {
                     case MORE -> jobs.addLast(job);
-                    case UNLOADED -> messages.send(player, "unloaded", "count", job.changed);
-                    case DONE -> messages.send(player, "done", "count", job.changed, "skipped", job.skipped);
+                    case UNLOADED -> {
+                        job.updates.flush(player.getLevel());
+                        messages.send(player, "unloaded", "count", job.changed);
+                    }
+                    case DONE -> {
+                        if (job.changed == 0) {
+                            messages.send(player, "done", "count", job.changed, "skipped", job.skipped);
+                        } else {
+                            job.updates.finish(player.getLevel(), server.getTick());
+                            jobs.addLast(job);
+                        }
+                    }
                 }
             } catch (RuntimeException error) {
+                job.updates.flush(player.getLevel());
                 server.getLogger().logException(error);
                 messages.send(player, "failed", "count", job.changed);
             }
@@ -73,6 +96,7 @@ public final class EditQueue implements Runnable {
 
     public void close() {
         worker.shutdownNow();
+        for (EditJob job : jobs) job.updates.flush(Server.getInstance().getLevel(job.world));
         jobs.clear();
     }
 }
