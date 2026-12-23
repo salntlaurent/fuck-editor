@@ -66,7 +66,7 @@ final class ClipboardSnapshot extends BlockSnapshot {
             long full = read(level, area.minX() + x, area.minY() + y, area.minZ() + z, tiles, cursor);
             if (full == -1) return EditJob.Status.UNLOADED;
             if (full == BlockLayers.SKIP && !paste) skipped++;
-            if (transfer.kind() == Transfer.Kind.COMPRESS) {
+            if (transfer.ignoreAir()) {
                 if (full == 0) full = BlockLayers.SKIP;
                 if (full != BlockLayers.SKIP) hasBlocks = true;
             }
@@ -78,7 +78,7 @@ final class ClipboardSnapshot extends BlockSnapshot {
             original[cursor++] = full;
         }
         if (ready() && transfer.kind() != Transfer.Kind.PASTE) {
-            if (transfer.kind() == Transfer.Kind.COMPRESS && !hasBlocks) return EditJob.Status.EMPTY;
+            if (transfer.ignoreAir() && !hasBlocks) return EditJob.Status.EMPTY;
             store.accept(new Clipboard(area, transfer.anchor(), original, tiles));
             if (transfer.kind() != Transfer.Kind.CUT) return EditJob.Status.DONE;
         }

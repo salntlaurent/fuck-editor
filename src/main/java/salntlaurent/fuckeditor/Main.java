@@ -43,11 +43,11 @@ public final class Main extends PluginBase {
         getServer().getPluginManager().registerEvents(brushes, this);
         commands.add(new BrushCommand(messages, brushes, settings.brushRadius()));
         if (settings.brushPreview()) getServer().getScheduler().scheduleRepeatingTask(this, brushes, 2);
-        for (String name : List.of("copy", "compress", "cut", "paste")) {
+        for (String name : List.of("copy", "cut", "paste")) {
             commands.add(new ClipboardCommand(name, messages, clipboard));
         }
         getServer().getPluginManager().registerEvents(selections, this);
-        for (String name : List.of("wand", "pos1", "pos2", "deselect", "set", "walls", "faces", "undo", "redo")) {
+        for (String name : List.of("wand", "pos1", "pos2", "deselect", "compress", "set", "walls", "faces", "undo", "redo")) {
             commands.add(new EditorCommand(name, messages, selections, queue, blocks));
         }
         commands.add(new MoveCommand(messages, selections, queue));

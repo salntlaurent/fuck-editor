@@ -35,7 +35,7 @@ public final class EditQueue implements Runnable {
     }
 
     public void submit(Player player, Bounds area, Plan.Shape shape, int target, String name) {
-        submit(player, area, () -> Plan.prepare(area, shape), target, name, "start");
+        submit(player, area, () -> Plan.prepare(area, shape), target, name, "start", selections.ignoresAir(player));
     }
 
     private boolean outsideWorld(Player player, Bounds area) {
@@ -50,15 +50,15 @@ public final class EditQueue implements Runnable {
             messages.send(player, "figure-outside");
             return;
         }
-        submit(player, area, () -> Plan.prepare(area, figure), target, name, "figure-start");
+        submit(player, area, () -> Plan.prepare(area, figure), target, name, "figure-start", false);
     }
 
-    private void submit(Player player, Bounds area, Supplier<Plan> prepare, int target, String name, String start) {
+    private void submit(Player player, Bounds area, Supplier<Plan> prepare, int target, String name, String start, boolean ignoreAir) {
         if (!area.fits(settings.maxVolume(), settings.maxChunks())) {
             messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
         } else if (available(player)) {
             var plan = CompletableFuture.supplyAsync(prepare, worker);
-            jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), target, plan));
+            jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), target, plan, ignoreAir));
             messages.send(player, start, "block", name);
         }
     }
@@ -83,7 +83,6 @@ public final class EditQueue implements Runnable {
         jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), transfer.kind(), plan));
         messages.send(player, switch (transfer.kind()) {
             case COPY -> "copy-start";
-            case COMPRESS -> "compress-start";
             case CUT -> "cut-start";
             case PASTE -> "paste-start";
         });
@@ -138,7 +137,6 @@ public final class EditQueue implements Runnable {
         if (job.kind != null) {
             String key = switch (job.kind) {
                 case COPY -> "copy-done";
-                case COMPRESS -> "compress-done";
                 case CUT -> "cut-done";
                 case PASTE -> "paste-done";
             };

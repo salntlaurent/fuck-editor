@@ -40,7 +40,6 @@ public final class ClipboardCommand extends Command {
                 switch (getName()) {
                     case "paste" -> service.paste(player);
                     case "copy" -> service.capture(player, Transfer.Kind.COPY);
-                    case "compress" -> service.capture(player, Transfer.Kind.COMPRESS);
                     case "cut" -> service.capture(player, Transfer.Kind.CUT);
                 }
             } else if (getName().equals("paste") && args.length == 1

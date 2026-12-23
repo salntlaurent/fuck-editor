@@ -29,9 +29,11 @@ final class EditJob {
     private int index;
     private int word;
     private boolean complete;
+    private boolean ignoreAir;
 
-    EditJob(UUID owner, int world, int target, CompletableFuture<Plan> future) {
+    EditJob(UUID owner, int world, int target, CompletableFuture<Plan> future, boolean ignoreAir) {
         this(owner, world, History.Action.EDIT, null, new ChangeSet(target, null), future, null);
+        this.ignoreAir = ignoreAir;
     }
 
     EditJob(UUID owner, int world, Move move, CompletableFuture<Plan> future) {
@@ -85,7 +87,9 @@ final class EditJob {
         int wx = (section.x() << 4) + x;
         int wz = (section.z() << 4) + z;
         long expected = snapshot == null ? 0 : snapshot.expected(wx, y, wz);
+        if (kind == Transfer.Kind.CUT && expected == BlockLayers.SKIP) return true;
         long current = reader.state(chunk, x, y, z, source != null || snapshot instanceof ClipboardSnapshot || snapshot instanceof MoveSnapshot);
+        if (ignoreAir && current == 0) return true;
         if (expected == BlockLayers.SKIP || current == BlockLayers.SKIP) {
             skipped++;
             return expected == BlockLayers.SKIP || snapshot == null || kind == Transfer.Kind.PASTE;
@@ -179,7 +183,7 @@ final class EditJob {
         var snapshot = plan.snapshot();
         if (snapshot != null && !snapshot.ready()) {
             Status result = snapshot.capture(level, limit, deadline);
-            if (result == Status.DONE) skipped = snapshot.skipped;
+            if (result == Status.DONE || kind == Transfer.Kind.CUT) skipped = snapshot.skipped;
             return result;
         }
         while (index < sections.size()) {

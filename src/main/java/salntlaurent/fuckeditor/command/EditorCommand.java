@@ -21,7 +21,7 @@ public final class EditorCommand extends Command {
     private final Plan.Shape shape;
 
     public EditorCommand(String name, Messages messages, Selections selections, EditQueue queue, Blocks blocks) {
-        super(name, messages.text("commands." + name));
+        super(name, messages.text(name.equals("compress") ? "commands.compress-toggle" : "commands." + name));
         this.messages = messages;
         this.selections = selections;
         this.queue = queue;
@@ -30,7 +30,10 @@ public final class EditorCommand extends Command {
             case "wand", "pos1", "pos2", "deselect" -> true;
             default -> false;
         };
-        shape = selection || name.equals("undo") || name.equals("redo") ? null : Plan.Shape.valueOf(name.toUpperCase(Locale.ROOT));
+        shape = switch (name) {
+            case "set", "walls", "faces" -> Plan.Shape.valueOf(name.toUpperCase(Locale.ROOT));
+            default -> null;
+        };
         setPermission(selection ? "fuckeditor.selection" : "fuckeditor.edit");
         setPermissionMessage(messages.chat("denied"));
         String argument = messages.text("argument");
@@ -53,6 +56,7 @@ public final class EditorCommand extends Command {
                 case "wand" -> selections.give(player);
                 case "pos1", "pos2" -> selections.select(player, player, getName().equals("pos1"));
                 case "deselect" -> messages.send(player, selections.clear(player) ? "deselected" : "no-selection");
+                case "compress" -> selections.toggleAir(player);
                 case "undo" -> queue.replay(player, History.Action.UNDO);
                 case "redo" -> queue.replay(player, History.Action.REDO);
             }

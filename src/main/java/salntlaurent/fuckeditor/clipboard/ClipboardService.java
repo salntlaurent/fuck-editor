@@ -78,7 +78,7 @@ public final class ClipboardService implements Listener, Runnable {
         }
         Point hit = Aim.trace(player, settings.previewRange()).hit();
         Point anchor = hit != null && bounds.contains(hit.x(), hit.y(), hit.z()) ? hit : Point.base(bounds);
-        queue.transfer(player, Transfer.capture(bounds, anchor, kind), copy -> buffers.put(id, copy));
+        queue.transfer(player, Transfer.capture(bounds, anchor, kind, selections.ignoresAir(player)), copy -> buffers.put(id, copy));
     }
 
     void paste(Player player) {

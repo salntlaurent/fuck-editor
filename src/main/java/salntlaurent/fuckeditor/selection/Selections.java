@@ -34,7 +34,7 @@ public final class Selections implements Listener {
                     z + (move.to().minZ() - move.from().minZ()));
         }
     }
-    private record Points(int world, Point first, Point second) {}
+    private record Points(int world, Point first, Point second, boolean ignoreAir) {}
 
     public Selections(Messages messages, boolean visible) {
         this.messages = messages;
@@ -62,10 +62,27 @@ public final class Selections implements Listener {
                 Math.max(a.x,b.x), Math.max(a.y,b.y), Math.max(a.z,b.z));
     }
 
+    public boolean ignoresAir(Player player) {
+        Points pair = points.get(player.getUniqueId());
+        return pair != null && pair.world == player.getLevel().getId() && pair.ignoreAir;
+    }
+
+    public void toggleAir(Player player) {
+        if (bounds(player) == null) {
+            messages.send(player, "missing");
+            return;
+        }
+        UUID id = player.getUniqueId();
+        Points pair = points.get(id);
+        boolean enabled = !pair.ignoreAir;
+        points.put(id, new Points(pair.world, pair.first, pair.second, enabled));
+        messages.send(player, enabled ? "compress-on" : "compress-off");
+    }
+
     public void shift(Player player, Move move) {
         if (!move.from().equals(bounds(player))) return;
         Points pair = points.get(player.getUniqueId());
-        points.put(player.getUniqueId(), new Points(pair.world, pair.first.shift(move), pair.second.shift(move)));
+        points.put(player.getUniqueId(), new Points(pair.world, pair.first.shift(move), pair.second.shift(move), pair.ignoreAir));
         show(player, move.to());
     }
 
@@ -99,9 +116,11 @@ public final class Selections implements Listener {
         }
         int world = player.getLevel().getId();
         Points old = points.get(player.getUniqueId());
-        if (old == null || old.world != world) old = new Points(world, null, null);
-        if (fromWand && point.equals(first ? old.first : old.second)) return;
-        points.put(player.getUniqueId(), first ? new Points(world, point, old.second) : new Points(world, old.first, point));
+        if (old == null || old.world != world) old = new Points(world, null, null, false);
+        boolean same = point.equals(first ? old.first : old.second);
+        if (fromWand && same) return;
+        if (!same) points.put(player.getUniqueId(), first ? new Points(world, point, old.second, false)
+                : new Points(world, old.first, point, false));
         messages.send(player, "point", "number", first ? 1 : 2, "x", point.x, "y", point.y, "z", point.z);
         Bounds b = bounds(player);
         if (b == null) return;
