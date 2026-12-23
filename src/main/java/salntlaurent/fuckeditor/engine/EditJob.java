@@ -1,26 +1,30 @@
 package salntlaurent.fuckeditor.engine;
 
+import cn.nukkit.Player;
 import cn.nukkit.block.Block;
 import cn.nukkit.level.Level;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 final class EditJob {
     final UUID owner;
     final int world;
     final int target;
     final CompletableFuture<Plan> future;
+    final Consumer<Player> onSuccess;
     int changed;
     int skipped;
     private int checked;
     private int index;
     private int word;
 
-    EditJob(UUID owner, int world, int target, CompletableFuture<Plan> future) {
+    EditJob(UUID owner, int world, int target, CompletableFuture<Plan> future, Consumer<Player> onSuccess) {
         this.owner = owner;
         this.world = world;
         this.target = target;
         this.future = future;
+        this.onSuccess = onSuccess;
     }
 
     enum Status { MORE, DONE, UNLOADED }

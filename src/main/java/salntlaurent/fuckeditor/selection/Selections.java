@@ -16,6 +16,7 @@ import salntlaurent.fuckeditor.config.Messages;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public final class Selections implements Listener {
     private static final String TAG = "fuckeditor_wand";
@@ -53,7 +54,20 @@ public final class Selections implements Listener {
                 Math.max(a.x,b.x), Math.max(a.y,b.y), Math.max(a.z,b.z));
     }
 
+    public Consumer<Player> clearOnSuccess(Player player) {
+        Points selected = points.get(player.getUniqueId());
+        return owner -> {
+            if (points.get(owner.getUniqueId()) != selected) return;
+            points.remove(owner.getUniqueId());
+            outline.clearOutline(owner);
+        };
+    }
+
     public void select(Player player, Vector3 pos, boolean first) {
+        select(player, pos, first, false);
+    }
+
+    private void select(Player player, Vector3 pos, boolean first, boolean fromWand) {
         Point point = new Point(pos.getFloorX(), pos.getFloorY(), pos.getFloorZ());
         if (!player.getLevel().isYInRange(point.y)) {
             messages.send(player, "height");
@@ -62,6 +76,7 @@ public final class Selections implements Listener {
         int world = player.getLevel().getId();
         Points old = points.get(player.getUniqueId());
         if (old == null || old.world != world) old = new Points(world, null, null);
+        if (fromWand && point.equals(first ? old.first : old.second)) return;
         points.put(player.getUniqueId(), first ? new Points(world, point, old.second) : new Points(world, old.first, point));
         messages.send(player, "point", "number", first ? 1 : 2, "x", point.x, "y", point.y, "z", point.z);
         Bounds b = bounds(player);
@@ -81,7 +96,7 @@ public final class Selections implements Listener {
         if (action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK && action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return;
         if (!wand(event.getPlayer(), event.getItem())) return;
         event.setCancelled(true);
-        select(event.getPlayer(), event.getBlock(), action == PlayerInteractEvent.Action.LEFT_CLICK_BLOCK);
+        select(event.getPlayer(), event.getBlock(), action == PlayerInteractEvent.Action.LEFT_CLICK_BLOCK, true);
     }
 
     @EventHandler

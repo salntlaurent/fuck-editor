@@ -20,7 +20,7 @@ public final class EditorCommand extends Command {
     private final Plan.Shape shape;
 
     public EditorCommand(String name, Messages messages, Selections selections, EditQueue queue, Blocks blocks) {
-        super("/" + name, messages.text("commands." + name));
+        super(name, messages.text("commands." + name));
         this.messages = messages;
         this.selections = selections;
         this.queue = queue;
@@ -32,7 +32,7 @@ public final class EditorCommand extends Command {
         setPermission(shape == null ? "fuckeditor.selection" : "fuckeditor.edit");
         setPermissionMessage(messages.chat("denied"));
         String argument = messages.text("argument");
-        setUsage("//" + name + (shape == null ? "" : " <" + argument + ">"));
+        setUsage("/" + name + (shape == null ? "" : " <" + argument + ">"));
         setCommandParameters(Map.of("default", shape == null ? new CommandParameter[0]
                 : new CommandParameter[]{CommandParameter.newEnum(argument, blocks.suggestions())}));
     }
@@ -47,14 +47,14 @@ public final class EditorCommand extends Command {
         if (args.length != (shape == null ? 0 : 1)) {
             messages.send(player, "usage", "usage", getUsage());
         } else if (shape == null) {
-            if (getName().equals("/wand")) selections.give(player);
-            else selections.select(player, player, getName().equals("/pos1"));
+            if (getName().equals("wand")) selections.give(player);
+            else selections.select(player, player, getName().equals("pos1"));
         } else {
             var bounds = selections.bounds(player);
             Integer block = blocks.resolve(args[0]);
             if (block == null) messages.send(player, "unknown");
             else if (bounds == null) messages.send(player, "missing");
-            else queue.submit(player, bounds, shape, block, args[0]);
+            else queue.submit(player, bounds, shape, block, args[0], selections.clearOnSuccess(player));
         }
         return true;
     }
