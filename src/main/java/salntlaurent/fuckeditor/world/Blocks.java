@@ -11,13 +11,16 @@ import cn.nukkit.network.protocol.ProtocolInfo;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 public final class Blocks {
     private final Map<String, Integer> ids = new TreeMap<>();
     private final CommandEnum suggestions;
 
-    public Blocks() {
+    public Blocks(boolean legacyIds) {
+        Set<String> choices = new TreeSet<>();
         var palette = GlobalBlockPalette.getPaletteByProtocol(ProtocolInfo.CURRENT_PROTOCOL);
         var mapping = BlockStateMapping.get();
         var states = palette.getLegacyToHashIdMap();
@@ -25,17 +28,37 @@ public final class Blocks {
             if (full < 0 || (full >>> Block.DATA_BITS) >= Block.LOWEST_CUSTOM_BLOCK_ID) continue;
             var state = mapping.getState(states.get(full));
             String name = state.getVanillaState().getString("name");
-            if (!name.startsWith("minecraft:") || name.startsWith("minecraft:info_update") || ids.containsKey(name)) continue;
+            if (!name.startsWith("minecraft:") || name.startsWith("minecraft:info_update")) continue;
+            if (!legacyIds && ids.containsKey(name)) continue;
             Block block = Block.fromFullId(full);
             if (block == null || block instanceof BlockUnknown || block instanceof BlockEntityHolder<?>
                     || block instanceof BlockDoor || block.getFullId() != full) continue;
-            ids.put(name, full);
-            ids.put(name.substring(10), full);
+            boolean first = ids.putIfAbsent(name, full) == null;
+            if (first) {
+                String shortName = name.substring(10);
+                ids.put(shortName, full);
+                choices.add(name);
+                choices.add(shortName);
+            }
+            if (legacyIds) {
+                int id = full >>> Block.DATA_BITS;
+                int data = full & Block.DATA_MASK;
+                String variant = id + ":" + data;
+                ids.put(variant, full);
+                if (data == 0) {
+                    String numeric = Integer.toString(id);
+                    ids.put(numeric, full);
+                    choices.add(numeric);
+                } else if (first) {
+                    choices.add(variant);
+                }
+            }
         }
         ids.put("air", 0);
         ids.put("minecraft:air", 0);
         ids.put("0", 0);
-        suggestions = new CommandEnum("FuckEditorBlock", List.copyOf(ids.keySet()), true);
+        choices.addAll(List.of("air", "minecraft:air", "0"));
+        suggestions = new CommandEnum("FuckEditorBlock", List.copyOf(choices), true);
     }
 
     public Integer resolve(String name) {

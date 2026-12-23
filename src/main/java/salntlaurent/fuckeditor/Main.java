@@ -19,7 +19,7 @@ public final class Main extends PluginBase {
     public void onEnable() {
         Settings settings = Settings.load(this);
         Messages messages = Messages.load(this);
-        Blocks blocks = new Blocks();
+        Blocks blocks = new Blocks(settings.legacyIds());
         selections = new Selections(messages, settings.outline());
         queue = new EditQueue(settings, messages);
         getServer().getPluginManager().registerEvents(selections, this);

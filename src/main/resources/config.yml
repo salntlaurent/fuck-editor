@@ -1,6 +1,7 @@
 selection:
   outline: true
 edit:
+  legacy-ids: false
   max-volume: 1000000
   max-chunks: 256
   max-jobs: 8

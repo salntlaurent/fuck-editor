@@ -6,6 +6,7 @@ import java.util.concurrent.TimeUnit;
 
 public record Settings(
         boolean outline,
+        boolean legacyIds,
         int maxVolume,
         int maxChunks,
         int maxJobs,
@@ -19,6 +20,7 @@ public record Settings(
         int milliseconds = Math.clamp(config.getInt("edit.milliseconds-per-tick", 3), 1, 40);
         return new Settings(
                 config.getBoolean("selection.outline", true),
+                config.getBoolean("edit.legacy-ids", false),
                 Math.max(1, config.getInt("edit.max-volume", 1000000)),
                 Math.clamp(config.getInt("edit.max-chunks", 256), 1, 4096),
                 Math.clamp(config.getInt("edit.max-jobs", 8), 1, 32),
