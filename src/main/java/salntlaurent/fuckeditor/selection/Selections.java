@@ -24,7 +24,13 @@ public final class Selections implements Listener {
     private final Messages messages;
     private final boolean visible;
 
-    private record Point(int x, int y, int z) {}
+    private record Point(int x, int y, int z) {
+        Point shift(Move move) {
+            return new Point(x + (move.to().minX() - move.from().minX()),
+                    y + (move.to().minY() - move.from().minY()),
+                    z + (move.to().minZ() - move.from().minZ()));
+        }
+    }
     private record Points(int world, Point first, Point second) {}
 
     public Selections(Messages messages, boolean visible) {
@@ -53,6 +59,13 @@ public final class Selections implements Listener {
                 Math.max(a.x,b.x), Math.max(a.y,b.y), Math.max(a.z,b.z));
     }
 
+    public void shift(Player player, Move move) {
+        if (!move.from().equals(bounds(player))) return;
+        Points pair = points.get(player.getUniqueId());
+        points.put(player.getUniqueId(), new Points(pair.world, pair.first.shift(move), pair.second.shift(move)));
+        show(player, move.to());
+    }
+
     public boolean clear(Player player) {
         boolean selected = points.remove(player.getUniqueId()) != null;
         outline.clearOutline(player);
@@ -78,6 +91,10 @@ public final class Selections implements Listener {
         Bounds b = bounds(player);
         if (b == null) return;
         messages.send(player, "size", "x", b.width(), "y", b.height(), "z", b.depth());
+        show(player, b);
+    }
+
+    private void show(Player player, Bounds b) {
         if (visible) outline.showOutline(player, b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
     }
 

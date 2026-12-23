@@ -3,8 +3,19 @@ package salntlaurent.fuckeditor.engine;
 import java.util.ArrayList;
 import java.util.List;
 import salntlaurent.fuckeditor.selection.Bounds;
+import salntlaurent.fuckeditor.selection.Move;
 
-public record Plan(List<Section> sections) {
+public record Plan(List<Section> sections, MoveSnapshot snapshot) {
+    public Plan(List<Section> sections) {
+        this(sections, null);
+    }
+
+    static Plan prepare(Move move) {
+        var sections = prepare(move.to(), Shape.SET).sections();
+        sections.addAll(prepare(move.vacated(), Shape.SET).sections());
+        return new Plan(sections, new MoveSnapshot(move));
+    }
+
     public enum Shape { SET, WALLS, FACES }
 
     public record Section(int x, int y, int z, long[] mask) {}

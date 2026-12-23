@@ -5,6 +5,7 @@ import cn.nukkit.level.Level;
 import cn.nukkit.level.format.generic.BaseFullChunk;
 import salntlaurent.fuckeditor.history.ChangeSet;
 import salntlaurent.fuckeditor.history.History;
+import salntlaurent.fuckeditor.selection.Move;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -21,67 +22,96 @@ final class EditJob {
     private int checked;
     private int index;
     private int word;
+    private boolean complete;
 
     EditJob(UUID owner, int world, int target, CompletableFuture<Plan> future) {
-        this(owner, world, History.Action.EDIT, null, target, future);
+        this(owner, world, History.Action.EDIT, null, new ChangeSet(target, null), future);
+    }
+
+    EditJob(UUID owner, int world, Move move, CompletableFuture<Plan> future) {
+        this(owner, world, History.Action.EDIT, null, new ChangeSet(0, move), future);
     }
 
     EditJob(UUID owner, int world, History.Action action, ChangeSet source) {
-        this(owner, world, action, source, source.target(), CompletableFuture.completedFuture(source.plan()));
+        this(owner, world, action, source, new ChangeSet(source.target(), source.move()), CompletableFuture.completedFuture(source.plan()));
+        if (source.selectionMove() == null) applied.keepSelection();
     }
 
-    private EditJob(UUID owner, int world, History.Action action, ChangeSet source, int target, CompletableFuture<Plan> future) {
+    private EditJob(UUID owner, int world, History.Action action, ChangeSet source, ChangeSet applied, CompletableFuture<Plan> future) {
         this.owner = owner;
         this.world = world;
         this.action = action;
         this.source = source;
-        this.applied = new ChangeSet(target);
+        this.applied = applied;
         this.future = future;
         this.updates = new ChunkUpdates(owner);
     }
 
-    enum Status { MORE, DONE, UNLOADED }
+    enum Status { MORE, DONE, UNLOADED, PROTECTED, CONFLICT }
+
+    Move selectionMove() {
+        Move move = applied.selectionMove();
+        return move != null && action == History.Action.UNDO ? move.reverse() : move;
+    }
 
     boolean save(History history) {
+        if (skipped > 0 || !complete) {
+            applied.keepSelection();
+            if (source != null && changed > 0) source.keepSelection();
+        }
         return history.finish(owner, world, action, source, applied);
     }
 
-    private void write(Level level, BaseFullChunk chunk, Plan.Section section, int local) {
+    private boolean write(Level level, BaseFullChunk chunk, Plan.Section section, int local, MoveSnapshot snapshot) {
         int x = local & 15;
         int z = (local >> 4) & 15;
         int y = (section.y() << 4) + (local >> 8);
         if (chunk.getTile(x, y, z) != null || chunk.getFullBlock(x, y, z, 1) != 0) {
             skipped++;
-            return;
+            return snapshot == null;
         }
+        int wx = (section.x() << 4) + x;
+        int wz = (section.z() << 4) + z;
         int current = chunk.getFullBlock(x, y, z);
+        if (snapshot != null && snapshot.expected(wx, y, wz) != current) return false;
         int original = source == null ? current : source.previous();
-        int target = applied.target();
+        int target;
+        if (snapshot != null) target = snapshot.target(wx, y, wz);
+        else if (source != null) target = source.target();
+        else target = applied.target();
         if (source != null && current != (action == History.Action.UNDO ? target : original)) {
             skipped++;
-            return;
+            return true;
         }
         int next = action == History.Action.UNDO ? original : target;
-        if (current == next) return;
+        if (current == next) return true;
         Block block = Block.fromFullId(next);
         if (block == null || block.getFullId() != next) {
             skipped++;
-            return;
+            return snapshot == null;
         }
-        if (level.setBlock((section.x() << 4) + x, y, (section.z() << 4) + z, block, false, true)) {
-            applied.record(section, local, original);
+        boolean moving = applied.move() != null;
+        if (level.setBlock(wx, y, wz, block, false, !moving)) {
+            applied.record(section, local, original, target);
             changed++;
             updates.changed(section.x(), section.z());
+            if (moving) level.addLightUpdate(wx, y, wz);
+        } else if (snapshot != null) {
+            return false;
         }
+        return true;
     }
 
     Status apply(Level level, int limit, long deadline) {
-        var sections = future.join().sections();
+        Plan plan = future.join();
+        var sections = plan.sections();
         while (checked < sections.size()) {
             var s = sections.get(checked++);
             if (level.getChunkIfLoaded(s.x(), s.z()) == null) return Status.UNLOADED;
             if (System.nanoTime() >= deadline) return Status.MORE;
         }
+        var snapshot = plan.snapshot();
+        if (snapshot != null && !snapshot.ready()) return snapshot.capture(level, limit, deadline);
         while (index < sections.size()) {
             var s = sections.get(index);
             var chunk = level.getChunkIfLoaded(s.x(), s.z());
@@ -90,7 +120,7 @@ final class EditJob {
                 long bits = s.mask()[word];
                 while (bits != 0) {
                     int local = (word << 6) + Long.numberOfTrailingZeros(bits);
-                    write(level, chunk, s, local);
+                    if (!write(level, chunk, s, local, snapshot)) return Status.CONFLICT;
                     if (source != null) source.advance();
                     bits &= bits - 1;
                     s.mask()[word] = bits;
@@ -105,6 +135,7 @@ final class EditJob {
                 updates.flush(level);
             }
         }
+        complete = true;
         return Status.DONE;
     }
 }

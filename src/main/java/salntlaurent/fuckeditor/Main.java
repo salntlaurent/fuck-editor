@@ -1,7 +1,9 @@
 package salntlaurent.fuckeditor;
 
 import cn.nukkit.plugin.PluginBase;
+import cn.nukkit.command.Command;
 import salntlaurent.fuckeditor.command.EditorCommand;
+import salntlaurent.fuckeditor.command.MoveCommand;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
 import salntlaurent.fuckeditor.engine.EditQueue;
@@ -11,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Main extends PluginBase {
-    private final List<EditorCommand> commands = new ArrayList<>();
+    private final List<Command> commands = new ArrayList<>();
     private Selections selections;
     private EditQueue queue;
 
@@ -21,11 +23,13 @@ public final class Main extends PluginBase {
         Messages messages = Messages.load(this);
         Blocks blocks = new Blocks(settings.legacyIds());
         selections = new Selections(messages, settings.outline());
-        queue = new EditQueue(settings, messages);
+        queue = new EditQueue(settings, messages, selections);
         getServer().getPluginManager().registerEvents(selections, this);
         for (String name : List.of("wand", "pos1", "pos2", "deselect", "set", "walls", "faces", "undo", "redo")) {
-            var command = new EditorCommand(name, messages, selections, queue, blocks);
-            commands.add(command);
+            commands.add(new EditorCommand(name, messages, selections, queue, blocks));
+        }
+        commands.add(new MoveCommand(messages, selections, queue));
+        for (Command command : commands) {
             getServer().getCommandMap().register("fuckeditor", command);
         }
         getServer().getScheduler().scheduleRepeatingTask(this, queue, 1);

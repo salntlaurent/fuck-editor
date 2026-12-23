@@ -1,35 +1,57 @@
 package salntlaurent.fuckeditor.history;
 
 import salntlaurent.fuckeditor.engine.Plan;
+import salntlaurent.fuckeditor.selection.Move;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class ChangeSet {
     private static final int PAGE_SIZE = 1024;
     private final int target;
+    private final Move move;
+    private final int stride;
+    private int lastLocal = -1;
+    private boolean shiftSelection = true;
     private final List<Plan.Section> sections = new ArrayList<>();
     private final List<int[]> states = new ArrayList<>();
     private int size;
     private int cursor;
     private int firstSection;
 
-    public ChangeSet(int target) {
+    public ChangeSet(int target, Move move) {
         this.target = target;
+        this.move = move;
+        this.stride = move == null ? 1 : 2;
     }
 
     public int target() {
-        return target;
+        return move == null ? target : states.get(cursor / PAGE_SIZE)[cursor % PAGE_SIZE * stride + 1];
     }
 
-    public void record(Plan.Section section, int local, int previous) {
+    public Move move() {
+        return move;
+    }
+
+    public Move selectionMove() {
+        return shiftSelection ? move : null;
+    }
+
+    public void keepSelection() {
+        shiftSelection = false;
+    }
+
+    public void record(Plan.Section section, int local, int previous, int next) {
         Plan.Section last = sections.isEmpty() ? null : sections.getLast();
-        if (last == null || last.x() != section.x() || last.y() != section.y() || last.z() != section.z()) {
+        if (last == null || local <= lastLocal || last.x() != section.x() || last.y() != section.y() || last.z() != section.z()) {
             last = new Plan.Section(section.x(), section.y(), section.z(), new long[64]);
             sections.add(last);
         }
         last.mask()[local >>> 6] |= 1L << (local & 63);
-        if (size % PAGE_SIZE == 0) states.add(new int[PAGE_SIZE]);
-        states.getLast()[size % PAGE_SIZE] = previous;
+        lastLocal = local;
+        if (size % PAGE_SIZE == 0) states.add(new int[PAGE_SIZE * stride]);
+        int offset = size % PAGE_SIZE * stride;
+        states.getLast()[offset] = previous;
+        if (move != null) states.getLast()[offset + 1] = next;
         size++;
     }
 
@@ -38,7 +60,7 @@ public final class ChangeSet {
     }
 
     public int previous() {
-        return states.get(cursor / PAGE_SIZE)[cursor % PAGE_SIZE];
+        return states.get(cursor / PAGE_SIZE)[cursor % PAGE_SIZE * stride];
     }
 
     public void advance() {
@@ -54,6 +76,6 @@ public final class ChangeSet {
     }
 
     long bytes() {
-        return 256L + sections.size() * 600L + states.size() * (PAGE_SIZE * Integer.BYTES + 32L);
+        return 256L + sections.size() * 600L + states.size() * (PAGE_SIZE * stride * Integer.BYTES + 32L);
     }
 }

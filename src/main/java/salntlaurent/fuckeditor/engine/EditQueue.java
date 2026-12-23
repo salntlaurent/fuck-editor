@@ -10,6 +10,7 @@ import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
 import salntlaurent.fuckeditor.history.History;
 import salntlaurent.fuckeditor.selection.Bounds;
+import salntlaurent.fuckeditor.selection.Move;
 import salntlaurent.fuckeditor.selection.Selections;
 
 public final class EditQueue implements Runnable {
@@ -18,8 +19,10 @@ public final class EditQueue implements Runnable {
     private final Messages messages;
     private final Settings settings;
     private final History history;
+    private final Selections selections;
 
-    public EditQueue(Settings settings, Messages messages) {
+    public EditQueue(Settings settings, Messages messages, Selections selections) {
+        this.selections = selections;
         this.settings = settings;
         this.messages = messages;
         history = new History(settings.historyDepth(), settings.historyBytes());
@@ -32,6 +35,21 @@ public final class EditQueue implements Runnable {
             var plan = CompletableFuture.supplyAsync(() -> Plan.prepare(area, shape), worker);
             jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), target, plan));
             messages.send(player, "start", "block", name);
+        }
+    }
+
+    public void move(Player player, Move move) {
+        var level = player.getLevel();
+        Bounds to = move.to();
+        if (!level.isYInRange(to.minY()) || !level.isYInRange(to.maxY())
+                || to.minX() < -30000000 || to.minZ() < -30000000 || to.maxX() >= 30000000 || to.maxZ() >= 30000000) {
+            messages.send(player, "move-outside");
+        } else if (!move.from().fits(settings.maxVolume(), settings.maxChunks()) || move.chunks() > settings.maxChunks()) {
+            messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
+        } else if (available(player)) {
+            var plan = CompletableFuture.supplyAsync(() -> Plan.prepare(move), worker);
+            jobs.add(new EditJob(player.getUniqueId(), level.getId(), move, plan));
+            messages.send(player, "move-start");
         }
     }
 
@@ -61,7 +79,7 @@ public final class EditQueue implements Runnable {
 
     private void done(Player player, EditJob job) {
         String key = switch (job.action) {
-            case EDIT -> "done";
+            case EDIT -> job.selectionMove() == null ? "done" : "move-done";
             case UNDO -> "undo-done";
             case REDO -> "redo-done";
         };
@@ -118,10 +136,18 @@ public final class EditQueue implements Runnable {
                 continue;
             }
             if (!job.save(history)) messages.send(player, "history-full");
-            if (status == EditJob.Status.UNLOADED) {
+            if (status != EditJob.Status.DONE) {
                 job.updates.flush(player.getLevel());
-                messages.send(player, "unloaded", "count", job.changed);
-            } else if (job.changed == 0) {
+                String key = switch (status) {
+                    case PROTECTED -> "move-protected";
+                    case CONFLICT -> "move-conflict";
+                    default -> "unloaded";
+                };
+                messages.send(player, key, "count", job.changed);
+                continue;
+            }
+            if (job.selectionMove() != null) selections.shift(player, job.selectionMove());
+            if (job.changed == 0) {
                 done(player, job);
             } else {
                 job.updates.finish(player.getLevel(), server.getTick());
