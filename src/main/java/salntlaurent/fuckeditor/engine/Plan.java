@@ -1,0 +1,44 @@
+package salntlaurent.fuckeditor.engine;
+
+import java.util.ArrayList;
+import java.util.List;
+import salntlaurent.fuckeditor.selection.Bounds;
+
+public record Plan(List<Section> sections) {
+    public enum Shape { SET, WALLS, FACES }
+
+    public record Section(int x, int y, int z, long[] mask) {}
+
+    public static Plan prepare(Bounds b, Shape shape) {
+        List<Section> sections = new ArrayList<>();
+        for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
+            for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
+                for (int cy = b.minY() >> 4; cy <= b.maxY() >> 4; cy++) {
+                    if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+                    long[] mask = new long[64];
+                    boolean used = false;
+                    int left = Math.max(b.minX(), cx << 4);
+                    int right = Math.min(b.maxX(), (cx << 4) + 15);
+                    int start = left & 15;
+                    int end = right & 15;
+                    long row = (2L << end) - (1L << start);
+                    long sides = (left == b.minX() ? 1L << start : 0) | (right == b.maxX() ? 1L << end : 0);
+                    for (int dy = 0; dy < 16; dy++) {
+                        int y = (cy << 4) + dy;
+                        if (y < b.minY() || y > b.maxY()) continue;
+                        boolean cap = shape == Shape.FACES && (y == b.minY() || y == b.maxY());
+                        for (int dz = 0; dz < 16; dz++) {
+                            int z = (cz << 4) + dz;
+                            if (z < b.minZ() || z > b.maxZ()) continue;
+                            long bits = shape == Shape.SET || cap || z == b.minZ() || z == b.maxZ() ? row : sides;
+                            mask[dy * 4 + dz / 4] |= bits << (16 * (dz % 4));
+                            used |= bits != 0;
+                        }
+                    }
+                    if (used) sections.add(new Section(cx, cy, cz, mask));
+                }
+            }
+        }
+        return new Plan(sections);
+    }
+}

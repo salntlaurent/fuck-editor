@@ -1,0 +1,111 @@
+package salntlaurent.fuckeditor.selection;
+
+import cn.nukkit.Player;
+import cn.nukkit.event.EventHandler;
+import cn.nukkit.event.EventPriority;
+import cn.nukkit.event.Listener;
+import cn.nukkit.event.block.BlockBreakEvent;
+import cn.nukkit.event.entity.EntityLevelChangeEvent;
+import cn.nukkit.event.player.PlayerInteractEvent;
+import cn.nukkit.event.player.PlayerQuitEvent;
+import cn.nukkit.item.Item;
+import cn.nukkit.item.ItemID;
+import cn.nukkit.math.Vector3;
+import cn.nukkit.nbt.tag.CompoundTag;
+import salntlaurent.fuckeditor.Messages;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public final class Selections implements Listener {
+    private static final String TAG = "fuckeditor_wand";
+    private final Map<UUID, Points> points = new HashMap<>();
+    private final Outline outline = new Outline();
+    private final Messages messages;
+    private final boolean visible;
+
+    private record Point(int x, int y, int z) {}
+    private record Points(int world, Point first, Point second) {}
+
+    public Selections(Messages messages, boolean visible) {
+        this.messages = messages;
+        this.visible = visible;
+    }
+
+    public static boolean real(Player player) {
+        return player != null && player.isOnline() && player.getUniqueId() != null
+                && player.getServer().getPlayer(player.getUniqueId()).orElse(null) == player;
+    }
+
+    public void give(Player player) {
+        Item axe = Item.get(ItemID.WOODEN_AXE);
+        axe.setNamedTag(new CompoundTag().putByte(TAG, 1));
+        axe.setCustomName(messages.text("wand-name"));
+        messages.send(player, player.getInventory().addItem(axe).length == 0 ? "wand" : "full");
+    }
+
+    public Bounds bounds(Player player) {
+        Points pair = points.get(player.getUniqueId());
+        if (pair == null || pair.world != player.getLevel().getId() || pair.first == null || pair.second == null) return null;
+        Point a = pair.first;
+        Point b = pair.second;
+        return new Bounds(Math.min(a.x,b.x), Math.min(a.y,b.y), Math.min(a.z,b.z),
+                Math.max(a.x,b.x), Math.max(a.y,b.y), Math.max(a.z,b.z));
+    }
+
+    public void select(Player player, Vector3 pos, boolean first) {
+        Point point = new Point(pos.getFloorX(), pos.getFloorY(), pos.getFloorZ());
+        if (!player.getLevel().isYInRange(point.y)) {
+            messages.send(player, "height");
+            return;
+        }
+        int world = player.getLevel().getId();
+        Points old = points.get(player.getUniqueId());
+        if (old == null || old.world != world) old = new Points(world, null, null);
+        points.put(player.getUniqueId(), first ? new Points(world, point, old.second) : new Points(world, old.first, point));
+        messages.send(player, "point", "number", first ? 1 : 2, "x", point.x, "y", point.y, "z", point.z);
+        Bounds b = bounds(player);
+        if (b == null) return;
+        messages.send(player, "size", "x", b.width(), "y", b.height(), "z", b.depth());
+        if (visible) outline.showOutline(player, b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+    }
+
+    private boolean wand(Player player, Item item) {
+        return item != null && item.getId() == ItemID.WOODEN_AXE && item.hasCompoundTag()
+                && item.getNamedTag().contains(TAG) && real(player) && player.hasPermission("fuckeditor.selection");
+    }
+
+    @EventHandler
+    public void interact(PlayerInteractEvent event) {
+        var action = event.getAction();
+        if (action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK && action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return;
+        if (!wand(event.getPlayer(), event.getItem())) return;
+        event.setCancelled(true);
+        select(event.getPlayer(), event.getBlock(), action == PlayerInteractEvent.Action.LEFT_CLICK_BLOCK);
+    }
+
+    @EventHandler
+    public void breakBlock(BlockBreakEvent event) {
+        if (wand(event.getPlayer(), event.getItem())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void change(EntityLevelChangeEvent event) {
+        if (event.getEntity() instanceof Player player && real(player)) {
+            points.remove(player.getUniqueId());
+            outline.clearOutline(player);
+        }
+    }
+
+    @EventHandler
+    public void quit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        points.remove(id);
+        outline.removePlayer(id);
+    }
+
+    public void close() {
+        outline.clearAll();
+        points.clear();
+    }
+}

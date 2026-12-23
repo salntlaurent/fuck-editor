@@ -1,0 +1,9 @@
+selection:
+  outline: true
+edit:
+  max-volume: 1000000
+  max-chunks: 256
+  max-jobs: 8
+  milliseconds-per-tick: 3
+  max-blocks-per-tick: 4096
+  pause-below-tps: 17

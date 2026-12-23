@@ -1,0 +1,10 @@
+name: FuckEditor
+main: salntlaurent.fuckeditor.FuckEditor
+version: 0.1.0-SNAPSHOT
+api: ["1.0.0"]
+depend: ["FormConstructor"]
+permissions:
+  fuckeditor.selection:
+    default: op
+  fuckeditor.edit:
+    default: op
