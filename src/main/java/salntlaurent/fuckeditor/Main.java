@@ -30,7 +30,7 @@ public final class Main extends PluginBase {
     @Override
     public void onEnable() {
         Settings settings = Settings.load(this);
-        Messages messages = Messages.load(this);
+        Messages messages = Messages.load(this, settings.language());
         Blocks blocks = new Blocks(settings.legacyIds());
         selections = new Selections(messages, settings.outline());
         queue = new EditQueue(settings, messages, selections);
