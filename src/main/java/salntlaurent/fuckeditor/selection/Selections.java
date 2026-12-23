@@ -15,12 +15,15 @@ import cn.nukkit.nbt.tag.CompoundTag;
 import salntlaurent.fuckeditor.config.Messages;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.UUID;
 
 public final class Selections implements Listener {
     private static final String TAG = "fuckeditor_wand";
     private final Map<UUID, Points> points = new HashMap<>();
     private final Outline outline = new Outline();
+    private final Set<UUID> previews = new HashSet<>();
     private final Messages messages;
     private final boolean visible;
 
@@ -68,8 +71,20 @@ public final class Selections implements Listener {
 
     public boolean clear(Player player) {
         boolean selected = points.remove(player.getUniqueId()) != null;
-        outline.clearOutline(player);
+        if (!previews.contains(player.getUniqueId())) outline.clearOutline(player);
         return selected;
+    }
+
+    public void preview(Player player, Bounds area) {
+        previews.add(player.getUniqueId());
+        outline.showOutline(player, area.minX(), area.minY(), area.minZ(), area.maxX(), area.maxY(), area.maxZ());
+    }
+
+    public void endPreview(Player player, boolean restore) {
+        if (!previews.remove(player.getUniqueId())) return;
+        outline.clearOutline(player);
+        Bounds area = bounds(player);
+        if (restore && area != null) show(player, area);
     }
 
     public void select(Player player, Vector3 pos, boolean first) {
@@ -95,7 +110,9 @@ public final class Selections implements Listener {
     }
 
     private void show(Player player, Bounds b) {
-        if (visible) outline.showOutline(player, b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+        if (visible && !previews.contains(player.getUniqueId())) {
+            outline.showOutline(player, b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+        }
     }
 
     private boolean wand(Player player, Item item) {
@@ -103,7 +120,7 @@ public final class Selections implements Listener {
                 && item.getNamedTag().contains(TAG) && real(player) && player.hasPermission("fuckeditor.selection");
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void interact(PlayerInteractEvent event) {
         var action = event.getAction();
         if (action != PlayerInteractEvent.Action.LEFT_CLICK_BLOCK && action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return;
@@ -128,11 +145,13 @@ public final class Selections implements Listener {
     public void quit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         points.remove(id);
+        previews.remove(id);
         outline.removePlayer(id);
     }
 
     public void close() {
         outline.clearAll();
         points.clear();
+        previews.clear();
     }
 }

@@ -7,6 +7,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Supplier;
+import java.util.function.Consumer;
+import salntlaurent.fuckeditor.clipboard.Clipboard;
+import salntlaurent.fuckeditor.clipboard.Transfer;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
 import salntlaurent.fuckeditor.figure.Figure;
@@ -72,7 +75,29 @@ public final class EditQueue implements Runnable {
         }
     }
 
-    private boolean available(Player player) {
+    public boolean transfer(Player player, Transfer transfer, Consumer<Clipboard> store) {
+        var area = transfer.area();
+        if (outsideWorld(player, area)) {
+            messages.send(player, "paste-outside");
+            return false;
+        }
+        if (!area.fits(settings.maxVolume(), settings.maxChunks())) {
+            messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
+            return false;
+        }
+        if (!available(player)) return false;
+        var plan = CompletableFuture.supplyAsync(() -> new Plan(Plan.prepare(area, Plan.Shape.SET).sections(),
+                new ClipboardSnapshot(transfer, store)), worker);
+        jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), transfer.kind(), plan));
+        messages.send(player, switch (transfer.kind()) {
+            case COPY -> "copy-start";
+            case CUT -> "cut-start";
+            case PASTE -> "paste-start";
+        });
+        return true;
+    }
+
+    public boolean available(Player player) {
         if (jobs.stream().anyMatch(job -> job.owner.equals(player.getUniqueId()))) {
             messages.send(player, "busy");
             return false;
@@ -97,6 +122,15 @@ public final class EditQueue implements Runnable {
     }
 
     private void done(Player player, EditJob job) {
+        if (job.kind != null) {
+            String key = switch (job.kind) {
+                case COPY -> "copy-done";
+                case CUT -> "cut-done";
+                case PASTE -> "paste-done";
+            };
+            messages.send(player, key, "count", job.changed);
+            return;
+        }
         String key = switch (job.action) {
             case EDIT -> job.selectionMove() == null ? "done" : "move-done";
             case UNDO -> "undo-done";
@@ -158,8 +192,9 @@ public final class EditQueue implements Runnable {
             if (status != EditJob.Status.DONE) {
                 job.updates.flush(player.getLevel());
                 String key = switch (status) {
-                    case PROTECTED -> "move-protected";
-                    case CONFLICT -> "move-conflict";
+                    case PROTECTED -> job.kind == null ? "move-protected" : "clipboard-protected";
+                    case CONFLICT -> job.kind == null ? "move-conflict" : "clipboard-conflict";
+                    case ROTATION -> "clipboard-rotation";
                     default -> "unloaded";
                 };
                 messages.send(player, key, "count", job.changed);

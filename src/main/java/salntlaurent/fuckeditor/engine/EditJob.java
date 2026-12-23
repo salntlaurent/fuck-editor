@@ -3,6 +3,7 @@ package salntlaurent.fuckeditor.engine;
 import cn.nukkit.block.Block;
 import cn.nukkit.level.Level;
 import cn.nukkit.level.format.generic.BaseFullChunk;
+import salntlaurent.fuckeditor.clipboard.Transfer;
 import salntlaurent.fuckeditor.history.ChangeSet;
 import salntlaurent.fuckeditor.history.History;
 import salntlaurent.fuckeditor.selection.Move;
@@ -17,6 +18,7 @@ final class EditJob {
     private final ChangeSet applied;
     final CompletableFuture<Plan> future;
     final ChunkUpdates updates;
+    final Transfer.Kind kind;
     int changed;
     int skipped;
     private int checked;
@@ -25,19 +27,25 @@ final class EditJob {
     private boolean complete;
 
     EditJob(UUID owner, int world, int target, CompletableFuture<Plan> future) {
-        this(owner, world, History.Action.EDIT, null, new ChangeSet(target, null), future);
+        this(owner, world, History.Action.EDIT, null, new ChangeSet(target, null), future, null);
     }
 
     EditJob(UUID owner, int world, Move move, CompletableFuture<Plan> future) {
-        this(owner, world, History.Action.EDIT, null, new ChangeSet(0, move), future);
+        this(owner, world, History.Action.EDIT, null, new ChangeSet(0, move), future, null);
+    }
+
+    EditJob(UUID owner, int world, Transfer.Kind kind, CompletableFuture<Plan> future) {
+        this(owner, world, History.Action.EDIT, null, new ChangeSet(0, null, true), future, kind);
     }
 
     EditJob(UUID owner, int world, History.Action action, ChangeSet source) {
-        this(owner, world, action, source, new ChangeSet(source.target(), source.move()), CompletableFuture.completedFuture(source.plan()));
+        this(owner, world, action, source, source.replay(), CompletableFuture.completedFuture(source.plan()), null);
         if (source.selectionMove() == null) applied.keepSelection();
     }
 
-    private EditJob(UUID owner, int world, History.Action action, ChangeSet source, ChangeSet applied, CompletableFuture<Plan> future) {
+    private EditJob(UUID owner, int world, History.Action action, ChangeSet source, ChangeSet applied,
+                    CompletableFuture<Plan> future, Transfer.Kind kind) {
+        this.kind = kind;
         this.owner = owner;
         this.world = world;
         this.action = action;
@@ -47,7 +55,7 @@ final class EditJob {
         this.updates = new ChunkUpdates(owner);
     }
 
-    enum Status { MORE, DONE, UNLOADED, PROTECTED, CONFLICT }
+    enum Status { MORE, DONE, UNLOADED, PROTECTED, CONFLICT, ROTATION }
 
     Move selectionMove() {
         Move move = applied.selectionMove();
@@ -62,7 +70,7 @@ final class EditJob {
         return history.finish(owner, world, action, source, applied);
     }
 
-    private boolean write(Level level, BaseFullChunk chunk, Plan.Section section, int local, MoveSnapshot snapshot) {
+    private boolean write(Level level, BaseFullChunk chunk, Plan.Section section, int local, BlockSnapshot snapshot) {
         int x = local & 15;
         int z = (local >> 4) & 15;
         int y = (section.y() << 4) + (local >> 8);
@@ -90,7 +98,7 @@ final class EditJob {
             skipped++;
             return snapshot == null;
         }
-        boolean moving = applied.move() != null;
+        boolean moving = applied.variable();
         if (level.setBlock(wx, y, wz, block, false, !moving)) {
             applied.record(section, local, original, target);
             changed++;

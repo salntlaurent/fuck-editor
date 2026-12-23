@@ -19,13 +19,25 @@ public final class ChangeSet {
     private int firstSection;
 
     public ChangeSet(int target, Move move) {
+        this(target, move, move != null);
+    }
+
+    public ChangeSet(int target, Move move, boolean variable) {
         this.target = target;
         this.move = move;
-        this.stride = move == null ? 1 : 2;
+        this.stride = variable ? 2 : 1;
+    }
+
+    public boolean variable() {
+        return stride == 2;
+    }
+
+    public ChangeSet replay() {
+        return new ChangeSet(target, move, variable());
     }
 
     public int target() {
-        return move == null ? target : states.get(cursor / PAGE_SIZE)[cursor % PAGE_SIZE * stride + 1];
+        return variable() ? states.get(cursor / PAGE_SIZE)[cursor % PAGE_SIZE * stride + 1] : target;
     }
 
     public Move move() {
@@ -51,7 +63,7 @@ public final class ChangeSet {
         if (size % PAGE_SIZE == 0) states.add(new int[PAGE_SIZE * stride]);
         int offset = size % PAGE_SIZE * stride;
         states.getLast()[offset] = previous;
-        if (move != null) states.getLast()[offset + 1] = next;
+        if (variable()) states.getLast()[offset + 1] = next;
         size++;
     }
 

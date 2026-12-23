@@ -11,3 +11,6 @@ edit:
 history:
   max-steps: 20
   memory-mb: 128
+clipboard:
+  range: 32
+  confirm-delay-ticks: 8

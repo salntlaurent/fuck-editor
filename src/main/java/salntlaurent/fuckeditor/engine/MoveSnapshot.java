@@ -1,21 +1,13 @@
 package salntlaurent.fuckeditor.engine;
 
-import cn.nukkit.block.Block;
-import cn.nukkit.block.BlockEntityHolder;
-import cn.nukkit.block.BlockUnknown;
 import cn.nukkit.level.Level;
-import cn.nukkit.level.format.generic.BaseFullChunk;
 import salntlaurent.fuckeditor.selection.Bounds;
 import salntlaurent.fuckeditor.selection.Move;
 
-import java.util.HashSet;
-import java.util.Set;
-
-final class MoveSnapshot {
+final class MoveSnapshot extends BlockSnapshot {
     private final Move move;
     private final int[] original;
     private final int[] destination;
-    private final Set<Integer> checked = new HashSet<>();
     private int cursor;
 
     MoveSnapshot(Move move) {
@@ -46,20 +38,6 @@ final class MoveSnapshot {
             destination[cursor++] = b;
         }
         return EditJob.Status.MORE;
-    }
-
-    private int read(Level level, int x, int y, int z) {
-        BaseFullChunk chunk = level.getChunkIfLoaded(x >> 4, z >> 4);
-        if (chunk == null) return -1;
-        if (chunk.getTile(x & 15, y, z & 15) != null || chunk.getFullBlock(x & 15, y, z & 15, 1) != 0) return -2;
-        int full = chunk.getFullBlock(x & 15, y, z & 15);
-        if (checked.add(full)) {
-            if (full < 0 || (full >>> Block.DATA_BITS) >= Block.LOWEST_CUSTOM_BLOCK_ID) return -2;
-            Block block = Block.fromFullId(full);
-            if (block == null || block instanceof BlockUnknown || block instanceof BlockEntityHolder<?>
-                    || block.getFullId() != full) return -2;
-        }
-        return full;
     }
 
     int expected(int x, int y, int z) {

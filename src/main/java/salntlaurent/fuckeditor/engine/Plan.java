@@ -5,7 +5,7 @@ import java.util.List;
 import salntlaurent.fuckeditor.selection.Bounds;
 import salntlaurent.fuckeditor.selection.Move;
 
-public record Plan(List<Section> sections, MoveSnapshot snapshot) {
+public record Plan(List<Section> sections, BlockSnapshot snapshot) {
     public Plan(List<Section> sections) {
         this(sections, null);
     }

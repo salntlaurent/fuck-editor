@@ -2,6 +2,8 @@ package salntlaurent.fuckeditor;
 
 import cn.nukkit.plugin.PluginBase;
 import cn.nukkit.command.Command;
+import salntlaurent.fuckeditor.clipboard.ClipboardCommand;
+import salntlaurent.fuckeditor.clipboard.ClipboardService;
 import salntlaurent.fuckeditor.command.EditorCommand;
 import salntlaurent.fuckeditor.command.MoveCommand;
 import salntlaurent.fuckeditor.config.Messages;
@@ -18,6 +20,7 @@ public final class Main extends PluginBase {
     private final List<Command> commands = new ArrayList<>();
     private Selections selections;
     private EditQueue queue;
+    private ClipboardService clipboard;
 
     @Override
     public void onEnable() {
@@ -26,6 +29,11 @@ public final class Main extends PluginBase {
         Blocks blocks = new Blocks(settings.legacyIds());
         selections = new Selections(messages, settings.outline());
         queue = new EditQueue(settings, messages, selections);
+        clipboard = new ClipboardService(settings, messages, selections, queue);
+        getServer().getPluginManager().registerEvents(clipboard, this);
+        for (String name : List.of("copy", "cut", "paste")) {
+            commands.add(new ClipboardCommand(name, messages, clipboard));
+        }
         getServer().getPluginManager().registerEvents(selections, this);
         for (String name : List.of("wand", "pos1", "pos2", "deselect", "set", "walls", "faces", "undo", "redo")) {
             commands.add(new EditorCommand(name, messages, selections, queue, blocks));
@@ -38,11 +46,13 @@ public final class Main extends PluginBase {
             getServer().getCommandMap().register("fuckeditor", command);
         }
         getServer().getScheduler().scheduleRepeatingTask(this, queue, 1);
+        getServer().getScheduler().scheduleRepeatingTask(this, clipboard, 1);
     }
 
     @Override
     public void onDisable() {
         if (queue != null) queue.close();
+        if (clipboard != null) clipboard.close();
         if (selections != null) selections.close();
         var map = getServer().getCommandMap();
         map.getCommands().values().removeIf(commands::contains);

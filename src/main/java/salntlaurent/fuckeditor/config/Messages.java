@@ -24,12 +24,17 @@ public final class Messages {
     }
 
     public String chat(String key, Object... values) {
+        String prefix = text("prefix").stripTrailing();
+        String message = format(key, values);
+        return prefix.isEmpty() ? message : prefix + " " + message;
+    }
+
+    public String format(String key, Object... values) {
         String message = text(key);
         for (int i = 0; i < values.length; i += 2) {
             message = message.replace("{" + values[i] + "}", values[i + 1].toString());
         }
-        String prefix = text("prefix").stripTrailing();
-        return prefix.isEmpty() ? message : prefix + " " + message;
+        return message;
     }
 
     public void send(CommandSender sender, String key, Object... values) {
