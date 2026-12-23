@@ -7,6 +7,8 @@ import salntlaurent.fuckeditor.command.MoveCommand;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
 import salntlaurent.fuckeditor.engine.EditQueue;
+import salntlaurent.fuckeditor.figure.FigureCommand;
+import salntlaurent.fuckeditor.figure.FigureType;
 import salntlaurent.fuckeditor.selection.Selections;
 import salntlaurent.fuckeditor.world.Blocks;
 import java.util.ArrayList;
@@ -29,6 +31,9 @@ public final class Main extends PluginBase {
             commands.add(new EditorCommand(name, messages, selections, queue, blocks));
         }
         commands.add(new MoveCommand(messages, selections, queue));
+        for (FigureType type : FigureType.values()) {
+            commands.add(new FigureCommand(type, messages, queue, blocks));
+        }
         for (Command command : commands) {
             getServer().getCommandMap().register("fuckeditor", command);
         }

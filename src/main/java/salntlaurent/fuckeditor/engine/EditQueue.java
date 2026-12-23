@@ -6,8 +6,10 @@ import java.util.ArrayDeque;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Supplier;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
+import salntlaurent.fuckeditor.figure.Figure;
 import salntlaurent.fuckeditor.history.History;
 import salntlaurent.fuckeditor.selection.Bounds;
 import salntlaurent.fuckeditor.selection.Move;
@@ -29,20 +31,37 @@ public final class EditQueue implements Runnable {
     }
 
     public void submit(Player player, Bounds area, Plan.Shape shape, int target, String name) {
+        submit(player, area, () -> Plan.prepare(area, shape), target, name, "start");
+    }
+
+    private boolean outsideWorld(Player player, Bounds area) {
+        var level = player.getLevel();
+        return !level.isYInRange(area.minY()) || !level.isYInRange(area.maxY())
+                || area.minX() < -30000000 || area.minZ() < -30000000 || area.maxX() >= 30000000 || area.maxZ() >= 30000000;
+    }
+
+    public void figure(Player player, Figure figure, int target, String name) {
+        Bounds area = figure.bounds();
+        if (outsideWorld(player, area)) {
+            messages.send(player, "figure-outside");
+            return;
+        }
+        submit(player, area, () -> Plan.prepare(area, figure), target, name, "figure-start");
+    }
+
+    private void submit(Player player, Bounds area, Supplier<Plan> prepare, int target, String name, String start) {
         if (!area.fits(settings.maxVolume(), settings.maxChunks())) {
             messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
         } else if (available(player)) {
-            var plan = CompletableFuture.supplyAsync(() -> Plan.prepare(area, shape), worker);
+            var plan = CompletableFuture.supplyAsync(prepare, worker);
             jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), target, plan));
-            messages.send(player, "start", "block", name);
+            messages.send(player, start, "block", name);
         }
     }
 
     public void move(Player player, Move move) {
         var level = player.getLevel();
-        Bounds to = move.to();
-        if (!level.isYInRange(to.minY()) || !level.isYInRange(to.maxY())
-                || to.minX() < -30000000 || to.minZ() < -30000000 || to.maxX() >= 30000000 || to.maxZ() >= 30000000) {
+        if (outsideWorld(player, move.to())) {
             messages.send(player, "move-outside");
         } else if (!move.from().fits(settings.maxVolume(), settings.maxChunks()) || move.chunks() > settings.maxChunks()) {
             messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());

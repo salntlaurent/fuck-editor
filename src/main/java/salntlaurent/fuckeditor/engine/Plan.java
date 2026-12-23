@@ -20,7 +20,24 @@ public record Plan(List<Section> sections, MoveSnapshot snapshot) {
 
     public record Section(int x, int y, int z, long[] mask) {}
 
+    @FunctionalInterface
+    public interface Row {
+        int mask(int left, int right, int y, int z);
+    }
+
     public static Plan prepare(Bounds b, Shape shape) {
+        return prepare(b, (left, right, y, z) -> {
+            int start = left & 15;
+            int end = right & 15;
+            boolean cap = shape == Shape.FACES && (y == b.minY() || y == b.maxY());
+            if (shape == Shape.SET || cap || z == b.minZ() || z == b.maxZ()) {
+                return (2 << end) - (1 << start);
+            }
+            return (left == b.minX() ? 1 << start : 0) | (right == b.maxX() ? 1 << end : 0);
+        });
+    }
+
+    public static Plan prepare(Bounds b, Row row) {
         List<Section> sections = new ArrayList<>();
         for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
             for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
@@ -30,18 +47,13 @@ public record Plan(List<Section> sections, MoveSnapshot snapshot) {
                     boolean used = false;
                     int left = Math.max(b.minX(), cx << 4);
                     int right = Math.min(b.maxX(), (cx << 4) + 15);
-                    int start = left & 15;
-                    int end = right & 15;
-                    long row = (2L << end) - (1L << start);
-                    long sides = (left == b.minX() ? 1L << start : 0) | (right == b.maxX() ? 1L << end : 0);
                     for (int dy = 0; dy < 16; dy++) {
                         int y = (cy << 4) + dy;
                         if (y < b.minY() || y > b.maxY()) continue;
-                        boolean cap = shape == Shape.FACES && (y == b.minY() || y == b.maxY());
                         for (int dz = 0; dz < 16; dz++) {
                             int z = (cz << 4) + dz;
                             if (z < b.minZ() || z > b.maxZ()) continue;
-                            long bits = shape == Shape.SET || cap || z == b.minZ() || z == b.maxZ() ? row : sides;
+                            long bits = row.mask(left, right, y, z);
                             mask[dy * 4 + dz / 4] |= bits << (16 * (dz % 4));
                             used |= bits != 0;
                         }
