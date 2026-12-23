@@ -5,9 +5,9 @@ import salntlaurent.fuckeditor.selection.Bounds;
 public final class Clipboard {
     private final Bounds source;
     private final Point anchor;
-    private final int[] blocks;
+    private final long[] blocks;
 
-    public Clipboard(Bounds source, Point anchor, int[] blocks) {
+    public Clipboard(Bounds source, Point anchor, long[] blocks) {
         this.source = source;
         this.anchor = anchor;
         this.blocks = blocks;
@@ -17,7 +17,7 @@ public final class Clipboard {
         return bounds(new Point(0, 0, 0), 0);
     }
 
-    public int block(int index) {
+    public long block(int index) {
         return blocks[index];
     }
 
@@ -40,7 +40,7 @@ public final class Clipboard {
         return new Bounds(left, bottom, front, left + w - 1, bottom + (int) source.height() - 1, front + d - 1);
     }
 
-    public int block(int x, int y, int z, int turns) {
+    public long block(int x, int y, int z, int turns) {
         int w = (int) source.width();
         int d = (int) source.depth();
         int index = switch (turns) {

@@ -5,6 +5,7 @@ import salntlaurent.fuckeditor.clipboard.BlockRotation;
 import salntlaurent.fuckeditor.clipboard.Clipboard;
 import salntlaurent.fuckeditor.clipboard.Transfer;
 import salntlaurent.fuckeditor.selection.Bounds;
+import salntlaurent.fuckeditor.world.BlockLayers;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -13,15 +14,15 @@ final class ClipboardSnapshot extends BlockSnapshot {
     private final Transfer transfer;
     private final Bounds area;
     private final Consumer<Clipboard> store;
-    private final int[] original;
-    private final Map<Integer, Integer> rotations = new HashMap<>();
+    private final long[] original;
+    private final Map<Long, Long> rotations = new HashMap<>();
     private int cursor;
 
     ClipboardSnapshot(Transfer transfer, Consumer<Clipboard> store) {
         this.transfer = transfer;
         this.store = store;
         area = transfer.area();
-        original = new int[Math.toIntExact(area.width() * area.height() * area.depth())];
+        original = new long[Math.toIntExact(area.width() * area.height() * area.depth())];
     }
 
     @Override
@@ -37,13 +38,13 @@ final class ClipboardSnapshot extends BlockSnapshot {
             int x = cursor % width;
             int y = cursor / width / depth;
             int z = cursor / width % depth;
-            int full = read(level, area.minX() + x, area.minY() + y, area.minZ() + z);
+            long full = read(level, area.minX() + x, area.minY() + y, area.minZ() + z);
             if (full == -1) return EditJob.Status.UNLOADED;
-            if (full < 0) return EditJob.Status.PROTECTED;
+            if (full < 0 && transfer.kind() == Transfer.Kind.COPY) skipped++;
             if (transfer.kind() == Transfer.Kind.PASTE && transfer.turns() != 0) {
-                int input = transfer.clipboard().block(x, y, z, transfer.turns());
-                if (rotations.computeIfAbsent(input, id -> BlockRotation.rotate(id, transfer.turns())) < 0) {
-                    return EditJob.Status.ROTATION;
+                long input = transfer.clipboard().block(x, y, z, transfer.turns());
+                if (input >= 0 && rotations.computeIfAbsent(input, id -> BlockRotation.rotate(id, transfer.turns())) < 0) {
+                    full = BlockLayers.SKIP;
                 }
             }
             original[cursor++] = full;
@@ -56,14 +57,14 @@ final class ClipboardSnapshot extends BlockSnapshot {
     }
 
     @Override
-    int expected(int x, int y, int z) {
+    long expected(int x, int y, int z) {
         return original[area.index(x, y, z)];
     }
 
     @Override
-    int target(int x, int y, int z) {
+    long target(int x, int y, int z) {
         if (transfer.kind() == Transfer.Kind.CUT) return 0;
-        int full = transfer.clipboard().block(x - area.minX(), y - area.minY(), z - area.minZ(), transfer.turns());
-        return transfer.turns() == 0 ? full : rotations.get(full);
+        long full = transfer.clipboard().block(x - area.minX(), y - area.minY(), z - area.minZ(), transfer.turns());
+        return full < 0 || transfer.turns() == 0 ? full : rotations.get(full);
     }
 }

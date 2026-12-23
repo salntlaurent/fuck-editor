@@ -13,7 +13,7 @@ public final class ChangeSet {
     private int lastLocal = -1;
     private boolean shiftSelection = true;
     private final List<Plan.Section> sections = new ArrayList<>();
-    private final List<int[]> states = new ArrayList<>();
+    private final List<long[]> states = new ArrayList<>();
     private int size;
     private int cursor;
     private int firstSection;
@@ -36,7 +36,7 @@ public final class ChangeSet {
         return new ChangeSet(target, move, variable());
     }
 
-    public int target() {
+    public long target() {
         return variable() ? states.get(cursor / PAGE_SIZE)[cursor % PAGE_SIZE * stride + 1] : target;
     }
 
@@ -52,7 +52,7 @@ public final class ChangeSet {
         shiftSelection = false;
     }
 
-    public void record(Plan.Section section, int local, int previous, int next) {
+    public void record(Plan.Section section, int local, long previous, long next) {
         Plan.Section last = sections.isEmpty() ? null : sections.getLast();
         if (last == null || local <= lastLocal || last.x() != section.x() || last.y() != section.y() || last.z() != section.z()) {
             last = new Plan.Section(section.x(), section.y(), section.z(), new long[64]);
@@ -60,7 +60,7 @@ public final class ChangeSet {
         }
         last.mask()[local >>> 6] |= 1L << (local & 63);
         lastLocal = local;
-        if (size % PAGE_SIZE == 0) states.add(new int[PAGE_SIZE * stride]);
+        if (size % PAGE_SIZE == 0) states.add(new long[PAGE_SIZE * stride]);
         int offset = size % PAGE_SIZE * stride;
         states.getLast()[offset] = previous;
         if (variable()) states.getLast()[offset + 1] = next;
@@ -71,7 +71,7 @@ public final class ChangeSet {
         return new Plan(sections.subList(firstSection, sections.size()));
     }
 
-    public int previous() {
+    public long previous() {
         return states.get(cursor / PAGE_SIZE)[cursor % PAGE_SIZE * stride];
     }
 
@@ -88,6 +88,6 @@ public final class ChangeSet {
     }
 
     long bytes() {
-        return 256L + sections.size() * 600L + states.size() * (PAGE_SIZE * stride * Integer.BYTES + 32L);
+        return 256L + sections.size() * 600L + states.size() * (PAGE_SIZE * stride * Long.BYTES + 32L);
     }
 }

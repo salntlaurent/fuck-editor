@@ -21,6 +21,10 @@ final class ChunkUpdates {
         this.owner = owner;
     }
 
+    void requireResend() {
+        changes = Level.MAX_BLOCK_CACHE + 1;
+    }
+
     void changed(int chunkX, int chunkZ) {
         x = chunkX;
         z = chunkZ;

@@ -10,16 +10,16 @@ final class TerrainSnapshot extends BlockSnapshot {
     private final Terrain terrain;
     private final Bounds area;
     private final Executor worker;
-    private final int[] original;
-    private CompletableFuture<int[]> calculation;
-    private int[] result;
+    private final long[] original;
+    private CompletableFuture<long[]> calculation;
+    private long[] result;
     private int cursor;
 
     TerrainSnapshot(Terrain terrain, Executor worker) {
         this.terrain = terrain;
         this.worker = worker;
         area = terrain.area();
-        original = new int[Math.toIntExact(area.width() * area.height() * area.depth())];
+        original = new long[Math.toIntExact(area.width() * area.height() * area.depth())];
     }
 
     @Override
@@ -37,10 +37,9 @@ final class TerrainSnapshot extends BlockSnapshot {
         int width = (int) area.width();
         int depth = (int) area.depth();
         while (cursor < original.length && limit-- > 0 && System.nanoTime() < deadline) {
-            int full = read(level, area.minX() + cursor % width, area.minY() + cursor / width / depth,
+            long full = read(level, area.minX() + cursor % width, area.minY() + cursor / width / depth,
                     area.minZ() + cursor / width % depth);
             if (full == -1) return EditJob.Status.UNLOADED;
-            if (full < 0) return EditJob.Status.PROTECTED;
             original[cursor++] = full;
         }
         if (cursor == original.length) calculation = CompletableFuture.supplyAsync(() -> terrain.transform(original), worker);
@@ -48,12 +47,12 @@ final class TerrainSnapshot extends BlockSnapshot {
     }
 
     @Override
-    int expected(int x, int y, int z) {
+    long expected(int x, int y, int z) {
         return original[area.index(x, y, z)];
     }
 
     @Override
-    int target(int x, int y, int z) {
+    long target(int x, int y, int z) {
         return result[area.index(x, y, z)];
     }
 }

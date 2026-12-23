@@ -3,7 +3,6 @@ package salntlaurent.fuckeditor.world;
 import cn.nukkit.block.Block;
 import cn.nukkit.block.BlockDoor;
 import cn.nukkit.block.BlockEntityHolder;
-import cn.nukkit.block.BlockUnknown;
 import cn.nukkit.command.data.CommandEnum;
 import cn.nukkit.level.GlobalBlockPalette;
 import cn.nukkit.level.format.leveldb.BlockStateMapping;
@@ -31,15 +30,17 @@ public final class Blocks {
             var state = mapping.getState(states.get(full));
             String name = state.getVanillaState().getString("name");
             if (!name.startsWith("minecraft:") || name.startsWith("minecraft:info_update")) continue;
-            Block block = Block.fromFullId(full);
-            if (block == null || block instanceof BlockUnknown || block instanceof BlockEntityHolder<?>
-                    || block.getFullId() != full) continue;
-            fingerprints.put(full, states.get(full));
+            int canonical = state.getLegacyId() << Block.DATA_BITS | state.getLegacyData();
+            if (canonical < 0 || canonical >>> Block.DATA_BITS >= Block.LOWEST_CUSTOM_BLOCK_ID
+                    || !states.containsKey(canonical) || states.get(canonical) != states.get(full)) continue;
+            Block block = Block.fromFullId(canonical);
+            if (block instanceof BlockEntityHolder<?>) continue;
+            fingerprints.put(canonical, states.get(full));
             if (block instanceof BlockDoor || !legacyIds && ids.containsKey(name)) continue;
-            boolean first = ids.putIfAbsent(name, full) == null;
+            boolean first = ids.putIfAbsent(name, canonical) == null;
             if (first) {
                 String shortName = name.substring(10);
-                ids.put(shortName, full);
+                ids.put(shortName, canonical);
                 choices.add(name);
                 choices.add(shortName);
             }
@@ -47,10 +48,10 @@ public final class Blocks {
                 int id = full >>> Block.DATA_BITS;
                 int data = full & Block.DATA_MASK;
                 String variant = id + ":" + data;
-                ids.put(variant, full);
+                ids.put(variant, canonical);
                 if (data == 0) {
                     String numeric = Integer.toString(id);
-                    ids.put(numeric, full);
+                    ids.put(numeric, canonical);
                     choices.add(numeric);
                 } else if (first) {
                     choices.add(variant);

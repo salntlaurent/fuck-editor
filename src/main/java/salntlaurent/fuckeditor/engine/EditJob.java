@@ -7,6 +7,7 @@ import salntlaurent.fuckeditor.clipboard.Transfer;
 import salntlaurent.fuckeditor.history.ChangeSet;
 import salntlaurent.fuckeditor.history.History;
 import salntlaurent.fuckeditor.selection.Move;
+import salntlaurent.fuckeditor.world.BlockLayers;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -14,6 +15,7 @@ final class EditJob {
     final UUID owner;
     final int world;
     final History.Action action;
+    private final BlockReader reader = new BlockReader();
     private final ChangeSet source;
     private final ChangeSet applied;
     final CompletableFuture<Plan> future;
@@ -59,7 +61,7 @@ final class EditJob {
         this.updates = new ChunkUpdates(owner);
     }
 
-    enum Status { MORE, WAITING, DONE, UNLOADED, PROTECTED, CONFLICT, ROTATION }
+    enum Status { MORE, WAITING, DONE, UNLOADED, CONFLICT }
 
     Move selectionMove() {
         Move move = applied.selectionMove();
@@ -78,39 +80,67 @@ final class EditJob {
         int x = local & 15;
         int z = (local >> 4) & 15;
         int y = (section.y() << 4) + (local >> 8);
-        if (chunk.getTile(x, y, z) != null || chunk.getFullBlock(x, y, z, 1) != 0) {
-            skipped++;
-            return snapshot == null;
-        }
         int wx = (section.x() << 4) + x;
         int wz = (section.z() << 4) + z;
-        int current = chunk.getFullBlock(x, y, z);
-        if (snapshot != null && snapshot.expected(wx, y, wz) != current) return false;
-        int original = source == null ? current : source.previous();
-        int target;
+        long expected = snapshot == null ? 0 : snapshot.expected(wx, y, wz);
+        long current = reader.state(chunk, x, y, z);
+        if (expected == BlockLayers.SKIP || current == BlockLayers.SKIP) {
+            skipped++;
+            return expected == BlockLayers.SKIP || snapshot == null || kind == Transfer.Kind.PASTE;
+        }
+        if (snapshot != null && expected != current) {
+            if (kind != Transfer.Kind.PASTE) return false;
+            skipped++;
+            return true;
+        }
+        long original = source == null ? current : source.previous();
+        long target;
         if (snapshot != null) target = snapshot.target(wx, y, wz);
         else if (source != null) target = source.target();
         else target = applied.target();
+        if (target == BlockLayers.SKIP) {
+            skipped++;
+            return true;
+        }
         if (source != null && current != (action == History.Action.UNDO ? target : original)) {
             skipped++;
             return true;
         }
-        int next = action == History.Action.UNDO ? original : target;
+        long next = action == History.Action.UNDO ? original : target;
         if (current == next) return true;
-        Block block = Block.fromFullId(next);
-        if (block == null || block.getFullId() != next) {
+        boolean deferred = applied.variable() || BlockLayers.extra(current) != 0 || BlockLayers.extra(next) != 0;
+        if (!replace(level, chunk, wx, y, wz, current, next, deferred)) {
             skipped++;
             return snapshot == null;
         }
-        boolean moving = applied.variable();
-        if (level.setBlock(wx, y, wz, block, false, !moving)) {
-            applied.record(section, local, original, target);
-            changed++;
-            updates.changed(section.x(), section.z());
-            if (moving) level.addLightUpdate(wx, y, wz);
-        } else if (snapshot != null) {
+        applied.record(section, local, original, target);
+        changed++;
+        updates.changed(section.x(), section.z());
+        if (deferred) level.addLightUpdate(wx, y, wz);
+        return true;
+    }
+
+    private boolean replace(Level level, BaseFullChunk chunk, int x, int y, int z, long current, long next, boolean deferred) {
+        int base = BlockLayers.base(next);
+        int extra = BlockLayers.extra(next);
+        boolean changeBase = base != BlockLayers.base(current);
+        boolean changeExtra = extra != BlockLayers.extra(current);
+        if (changeExtra && !setLayer(level, chunk, x, y, z, 1, BlockLayers.extra(current), extra, false)) return false;
+        if (changeBase && !setLayer(level, chunk, x, y, z, 0, BlockLayers.base(current), base, !deferred)) {
+            if (changeExtra) setLayer(level, chunk, x, y, z, 1, extra, BlockLayers.extra(current), false);
             return false;
         }
+        return true;
+    }
+
+    private boolean setLayer(Level level, BaseFullChunk chunk, int x, int y, int z, int layer, int previous, int full, boolean update) {
+        Block block = Block.fromFullId(full);
+        if (BlockLayers.exact(block, full) && BlockLayers.exact(Block.fromFullId(previous), previous)) {
+            return level.setBlock(x, y, z, layer, block, false, update);
+        }
+        if (!chunk.setFullBlockId(x & 15, y, z & 15, layer, full)) return false;
+        updates.requireResend();
+        if (update) level.addLightUpdate(x, y, z);
         return true;
     }
 
@@ -123,7 +153,11 @@ final class EditJob {
             if (System.nanoTime() >= deadline) return Status.MORE;
         }
         var snapshot = plan.snapshot();
-        if (snapshot != null && !snapshot.ready()) return snapshot.capture(level, limit, deadline);
+        if (snapshot != null && !snapshot.ready()) {
+            Status result = snapshot.capture(level, limit, deadline);
+            if (result == Status.DONE) skipped = snapshot.skipped;
+            return result;
+        }
         while (index < sections.size()) {
             var s = sections.get(index);
             var chunk = level.getChunkIfLoaded(s.x(), s.z());

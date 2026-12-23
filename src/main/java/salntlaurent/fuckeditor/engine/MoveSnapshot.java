@@ -3,18 +3,27 @@ package salntlaurent.fuckeditor.engine;
 import cn.nukkit.level.Level;
 import salntlaurent.fuckeditor.selection.Bounds;
 import salntlaurent.fuckeditor.selection.Move;
+import salntlaurent.fuckeditor.world.BlockLayers;
+import java.util.BitSet;
 
 final class MoveSnapshot extends BlockSnapshot {
     private final Move move;
-    private final int[] original;
-    private final int[] destination;
+    private final long[] original;
+    private final long[] destination;
+    private final BitSet blocked = new BitSet();
+    private final int stepX;
+    private final int stepY;
+    private final int stepZ;
     private int cursor;
 
     MoveSnapshot(Move move) {
         this.move = move;
         Bounds from = move.from();
-        original = new int[Math.toIntExact(from.width() * from.height() * from.depth())];
-        destination = new int[original.length];
+        stepX = Math.abs(move.to().minX() - from.minX());
+        stepY = Math.abs(move.to().minY() - from.minY());
+        stepZ = Math.abs(move.to().minZ() - from.minZ());
+        original = new long[Math.toIntExact(from.width() * from.height() * from.depth())];
+        destination = new long[original.length];
     }
 
     boolean ready() {
@@ -30,21 +39,32 @@ final class MoveSnapshot extends BlockSnapshot {
             int x = cursor % width;
             int z = cursor / width % depth;
             int y = cursor / width / depth;
-            int a = read(level, from.minX() + x, from.minY() + y, from.minZ() + z);
-            int b = read(level, to.minX() + x, to.minY() + y, to.minZ() + z);
+            long a = read(level, from.minX() + x, from.minY() + y, from.minZ() + z);
+            long b = read(level, to.minX() + x, to.minY() + y, to.minZ() + z);
             if (a == -1 || b == -1) return EditJob.Status.UNLOADED;
-            if (a < 0 || b < 0) return EditJob.Status.PROTECTED;
+            if (a == BlockLayers.SKIP || b == BlockLayers.SKIP) {
+                blocked.set(chain(to.minX() + x, to.minY() + y, to.minZ() + z));
+            }
             original[cursor] = a;
             destination[cursor++] = b;
         }
         return EditJob.Status.MORE;
     }
 
-    int expected(int x, int y, int z) {
+    private int chain(int x, int y, int z) {
+        Bounds from = move.from();
+        if (stepX > 0) x = from.minX() + Math.floorMod(x - from.minX(), stepX);
+        if (stepY > 0) y = from.minY() + Math.floorMod(y - from.minY(), stepY);
+        if (stepZ > 0) z = from.minZ() + Math.floorMod(z - from.minZ(), stepZ);
+        return from.index(x, y, z);
+    }
+
+    long expected(int x, int y, int z) {
+        if (!blocked.isEmpty() && blocked.get(chain(x, y, z))) return BlockLayers.SKIP;
         return move.to().contains(x, y, z) ? destination[move.to().index(x, y, z)] : original[move.from().index(x, y, z)];
     }
 
-    int target(int x, int y, int z) {
+    long target(int x, int y, int z) {
         return move.to().contains(x, y, z) ? original[move.to().index(x, y, z)] : 0;
     }
 }

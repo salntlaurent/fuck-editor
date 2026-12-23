@@ -1,10 +1,10 @@
 package salntlaurent.fuckeditor.clipboard;
 
 import cn.nukkit.block.Block;
-import cn.nukkit.block.BlockUnknown;
 import cn.nukkit.level.format.leveldb.BlockStateMapping;
 import org.cloudburstmc.nbt.NbtMap;
 import java.util.Map;
+import salntlaurent.fuckeditor.world.BlockLayers;
 
 public final class BlockRotation {
     private static final Map<String, String> CARDINAL = Map.of(
@@ -15,7 +15,13 @@ public final class BlockRotation {
 
     private BlockRotation() {}
 
-    public static int rotate(int full, int turns) {
+    public static long rotate(long state, int turns) {
+        int base = rotateBase(BlockLayers.base(state), turns);
+        int extra = rotateBase(BlockLayers.extra(state), turns);
+        return base < 0 || extra < 0 ? -1 : BlockLayers.of(base, extra);
+    }
+
+    private static int rotateBase(int full, int turns) {
         if (turns == 0 || full == 0) return full;
         var mapping = BlockStateMapping.get();
         var original = mapping.getBlockStateFromFullId(full).getVanillaState();
@@ -27,8 +33,7 @@ public final class BlockRotation {
         if (result == null) return -1;
         int id = mapping.getLegacyMapper().hashIdToFullId(result.getHashId());
         if (id < 0 || (id >>> Block.DATA_BITS) >= Block.LOWEST_CUSTOM_BLOCK_ID) return -1;
-        Block block = Block.fromFullId(id);
-        return block != null && !(block instanceof BlockUnknown) && block.getFullId() == id ? id : -1;
+        return BlockLayers.supported(id) ? id : -1;
     }
 
     private static NbtMap clockwise(NbtMap states) {

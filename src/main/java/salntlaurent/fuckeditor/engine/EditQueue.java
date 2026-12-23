@@ -142,6 +142,7 @@ public final class EditQueue implements Runnable {
                 case PASTE -> "paste-done";
             };
             messages.send(player, key, "count", job.changed);
+            if (job.skipped > 0) messages.send(player, "clipboard-skipped", "skipped", job.skipped);
             return;
         }
         String key = switch (job.action) {
@@ -205,10 +206,8 @@ public final class EditQueue implements Runnable {
             if (status != EditJob.Status.DONE) {
                 job.updates.flush(player.getLevel());
                 String key = switch (status) {
-                    case PROTECTED -> job.future.join().snapshot() instanceof MoveSnapshot ? "move-protected" : "clipboard-protected";
                     case CONFLICT -> job.kind != null ? "clipboard-conflict"
                             : job.future.join().snapshot() instanceof TerrainSnapshot ? "brush-conflict" : "move-conflict";
-                    case ROTATION -> "clipboard-rotation";
                     default -> "unloaded";
                 };
                 messages.send(player, key, "count", job.changed);
