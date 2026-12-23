@@ -21,6 +21,10 @@ final class Preview {
     private int swingAt;
     private boolean swinging;
     private boolean sneakSwing;
+    private boolean usingItem;
+    private boolean pendingUse;
+    private int useAt;
+    private boolean sneakUse;
     private Bounds displayed;
 
     Preview(Player player, Clipboard clipboard, int tick) {
@@ -30,11 +34,42 @@ final class Preview {
     }
 
     void swing(int tick, boolean sneak) {
-        if (!swinging && tick - lastInput >= 5) {
+        if (!pendingUse && !swinging && tick - lastInput >= 5) {
             swinging = true;
             swingAt = tick;
             sneakSwing = sneak;
         }
+    }
+
+    void useInput(int tick, boolean use, boolean sneak) {
+        if (use && !usingItem && tick - lastInput >= 4) {
+            pendingUse = true;
+            useAt = tick;
+            sneakUse = sneak;
+            swinging = false;
+        }
+        usingItem = use;
+    }
+
+    boolean useDue(int tick) {
+        return pendingUse && tick != useAt;
+    }
+
+    boolean sneakUse() {
+        return sneakUse;
+    }
+
+    boolean locked() {
+        return locked;
+    }
+
+    void lock(int tick) {
+        locked = true;
+        lockedAt = tick;
+        lastInput = tick;
+        pendingUse = false;
+        swinging = false;
+        displayed = null;
     }
 
     boolean swingDue(int tick) {
@@ -46,6 +81,7 @@ final class Preview {
     }
 
     Result click(Player player, int tick, boolean right, boolean sneak, Settings settings) {
+        pendingUse = false;
         swinging = false;
         int elapsed = tick - lastInput;
         lastInput = tick;
@@ -53,9 +89,7 @@ final class Preview {
         if (sneak && !right) return Result.CANCEL;
         if (right) {
             if (!locked) {
-                anchor = Aim.trace(player, settings.previewRange()).adjacent();
-                locked = true;
-                lockedAt = tick;
+                lock(tick);
             } else if (sneak) {
                 locked = false;
             } else if (tick - lockedAt >= settings.confirmDelay()) {

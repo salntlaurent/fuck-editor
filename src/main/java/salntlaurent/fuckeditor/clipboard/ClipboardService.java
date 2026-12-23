@@ -10,7 +10,12 @@ import cn.nukkit.event.entity.EntityLevelChangeEvent;
 import cn.nukkit.event.player.PlayerAnimationEvent;
 import cn.nukkit.event.player.PlayerInteractEvent;
 import cn.nukkit.event.player.PlayerQuitEvent;
+import cn.nukkit.event.server.DataPacketReceiveEvent;
+import cn.nukkit.inventory.transaction.data.UseItemData;
 import cn.nukkit.network.protocol.AnimatePacket;
+import cn.nukkit.network.protocol.InventoryTransactionPacket;
+import cn.nukkit.network.protocol.PlayerAuthInputPacket;
+import cn.nukkit.network.protocol.types.AuthInputAction;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
 import salntlaurent.fuckeditor.engine.EditQueue;
@@ -67,6 +72,25 @@ public final class ClipboardService implements Listener, Runnable {
         Preview preview = new Preview(player, copy, tick);
         previews.put(id, preview);
         preview.render(player, tick, settings, selections, messages);
+        messages.send(player, "paste-controls");
+    }
+
+    void pasteAction(Player player, boolean confirm) {
+        Preview preview = previews.get(player.getUniqueId());
+        if (preview == null || preview.world != player.getLevel().getId()) {
+            messages.send(player, "paste-inactive");
+        } else if (confirm) {
+            if (preview.locked()) confirm(player, preview);
+            else messages.send(player, "paste-not-fixed");
+        } else {
+            int tick = player.getServer().getTick();
+            preview.lock(tick);
+            preview.render(player, tick, settings, selections, messages);
+        }
+    }
+
+    private void confirm(Player player, Preview preview) {
+        if (queue.transfer(player, preview.transfer(), null)) stop(player, true);
     }
 
     private void stop(Player player, boolean restore) {
@@ -86,11 +110,23 @@ public final class ClipboardService implements Listener, Runnable {
                 stop(player, true);
                 messages.send(player, "paste-cancel");
             }
-            case CONFIRM -> {
-                if (queue.transfer(player, preview.transfer(), null)) stop(player, true);
-            }
+            case CONFIRM -> confirm(player, preview);
             case CONTINUE -> preview.render(player, tick, settings, selections, messages);
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void input(DataPacketReceiveEvent event) {
+        if (previews.isEmpty() || !(event.getPacket() instanceof PlayerAuthInputPacket input)) return;
+        Player player = event.getPlayer();
+        Preview preview = previews.get(player.getUniqueId());
+        if (preview == null || !Selections.real(player)) return;
+        var transaction = input.getItemUseTransaction();
+        boolean use = transaction == null
+                ? input.getInputData().contains(AuthInputAction.START_USING_ITEM)
+                : transaction.transactionData instanceof UseItemData data
+                && data.actionType == InventoryTransactionPacket.USE_ITEM_ACTION_CLICK_AIR;
+        preview.useInput(player.getServer().getTick(), use, player.isSneaking());
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -142,6 +178,8 @@ public final class ClipboardService implements Listener, Runnable {
                 previews.remove(id);
             } else if (player.getLevel().getId() != preview.world || !player.hasPermission("fuckeditor.edit")) {
                 stop(player, false);
+            } else if (preview.useDue(tick)) {
+                click(player, preview, true, preview.sneakUse());
             } else if (preview.swingDue(tick)) {
                 click(player, preview, false, preview.sneakSwing());
             } else if ((tick & 1) == 0) {

@@ -3,6 +3,7 @@ package salntlaurent.fuckeditor.clipboard;
 import cn.nukkit.Player;
 import cn.nukkit.command.Command;
 import cn.nukkit.command.CommandSender;
+import cn.nukkit.command.data.CommandEnum;
 import cn.nukkit.command.data.CommandParameter;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.selection.Selections;
@@ -18,8 +19,16 @@ public final class ClipboardCommand extends Command {
         this.service = service;
         setPermission("fuckeditor.edit");
         setPermissionMessage(messages.chat("denied"));
-        setUsage("/" + name);
-        setCommandParameters(Map.of("default", new CommandParameter[0]));
+        if (name.equals("paste")) {
+            setUsage("/paste [lock|confirm]");
+            var actions = new CommandEnum("FuckEditorPasteAction", "lock", "confirm");
+            setCommandParameters(Map.of("default", new CommandParameter[]{
+                    CommandParameter.newEnum(messages.text("paste-action"), true, actions)
+            }));
+        } else {
+            setUsage("/" + name);
+            setCommandParameters(Map.of("default", new CommandParameter[0]));
+        }
     }
 
     @Override
@@ -27,9 +36,15 @@ public final class ClipboardCommand extends Command {
         if (!(sender instanceof Player player)) {
             messages.send(sender, "player");
         } else if (Selections.real(player) && testPermission(player)) {
-            if (args.length != 0) messages.send(player, "usage", "usage", getUsage());
-            else if (getName().equals("paste")) service.paste(player);
-            else service.capture(player, getName().equals("cut"));
+            if (args.length == 0) {
+                if (getName().equals("paste")) service.paste(player);
+                else service.capture(player, getName().equals("cut"));
+            } else if (getName().equals("paste") && args.length == 1
+                    && (args[0].equalsIgnoreCase("lock") || args[0].equalsIgnoreCase("confirm"))) {
+                service.pasteAction(player, args[0].equalsIgnoreCase("confirm"));
+            } else {
+                messages.send(player, "usage", "usage", getUsage());
+            }
         }
         return true;
     }
