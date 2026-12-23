@@ -72,7 +72,7 @@ public final class ClipboardService implements Listener, Runnable {
         Preview preview = new Preview(player, copy, tick);
         previews.put(id, preview);
         preview.render(player, tick, settings, selections, messages);
-        messages.send(player, "paste-controls");
+        messages.send(player, "paste-air-hint");
     }
 
     void pasteAction(Player player, boolean confirm) {
