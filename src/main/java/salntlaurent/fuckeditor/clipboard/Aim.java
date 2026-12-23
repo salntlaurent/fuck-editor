@@ -2,8 +2,8 @@ package salntlaurent.fuckeditor.clipboard;
 
 import cn.nukkit.Player;
 
-record Aim(Point hit, Point adjacent) {
-    static Aim trace(Player player, int range) {
+public record Aim(Point hit, Point adjacent) {
+    public static Aim trace(Player player, int range) {
         var direction = player.getDirectionVector();
         double dx = direction.x;
         double dy = direction.y;

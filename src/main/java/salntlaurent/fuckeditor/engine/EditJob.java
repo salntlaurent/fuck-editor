@@ -34,6 +34,10 @@ final class EditJob {
         this(owner, world, History.Action.EDIT, null, new ChangeSet(0, move), future, null);
     }
 
+    EditJob(UUID owner, int world, CompletableFuture<Plan> future) {
+        this(owner, world, History.Action.EDIT, null, new ChangeSet(0, null, true), future, null);
+    }
+
     EditJob(UUID owner, int world, Transfer.Kind kind, CompletableFuture<Plan> future) {
         this(owner, world, History.Action.EDIT, null, new ChangeSet(0, null, true), future, kind);
     }
@@ -55,7 +59,7 @@ final class EditJob {
         this.updates = new ChunkUpdates(owner);
     }
 
-    enum Status { MORE, DONE, UNLOADED, PROTECTED, CONFLICT, ROTATION }
+    enum Status { MORE, WAITING, DONE, UNLOADED, PROTECTED, CONFLICT, ROTATION }
 
     Move selectionMove() {
         Move move = applied.selectionMove();

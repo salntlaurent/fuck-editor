@@ -2,6 +2,8 @@ package salntlaurent.fuckeditor;
 
 import cn.nukkit.plugin.PluginBase;
 import cn.nukkit.command.Command;
+import salntlaurent.fuckeditor.brush.BrushCommand;
+import salntlaurent.fuckeditor.brush.BrushService;
 import salntlaurent.fuckeditor.clipboard.ClipboardCommand;
 import salntlaurent.fuckeditor.clipboard.ClipboardService;
 import salntlaurent.fuckeditor.command.EditorCommand;
@@ -31,6 +33,10 @@ public final class Main extends PluginBase {
         queue = new EditQueue(settings, messages, selections);
         clipboard = new ClipboardService(settings, messages, selections, queue);
         getServer().getPluginManager().registerEvents(clipboard, this);
+        BrushService brushes = new BrushService(settings, messages, selections, clipboard, queue);
+        getServer().getPluginManager().registerEvents(brushes, this);
+        commands.add(new BrushCommand(messages, brushes, settings.brushRadius()));
+        if (settings.brushPreview()) getServer().getScheduler().scheduleRepeatingTask(this, brushes, 2);
         for (String name : List.of("copy", "cut", "paste")) {
             commands.add(new ClipboardCommand(name, messages, clipboard));
         }

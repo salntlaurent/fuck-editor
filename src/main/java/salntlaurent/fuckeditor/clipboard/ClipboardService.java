@@ -39,6 +39,14 @@ public final class ClipboardService implements Listener, Runnable {
         this.queue = queue;
     }
 
+    public Clipboard buffer(Player player) {
+        return buffers.get(player.getUniqueId());
+    }
+
+    public boolean previewing(Player player) {
+        return previews.containsKey(player.getUniqueId());
+    }
+
     void capture(Player player, boolean cut) {
         UUID id = player.getUniqueId();
         if (previews.containsKey(id)) {

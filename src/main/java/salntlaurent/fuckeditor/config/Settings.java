@@ -16,7 +16,10 @@ public record Settings(
         int historyDepth,
         long historyBytes,
         int previewRange,
-        int confirmDelay
+        int confirmDelay,
+        int brushRadius,
+        int brushCooldown,
+        boolean brushPreview
 ) {
     public static Settings load(PluginBase plugin) {
         plugin.saveDefaultConfig();
@@ -34,7 +37,10 @@ public record Settings(
                 Math.clamp(config.getInt("history.max-steps", 20), 1, 1000),
                 Math.max(1, config.getInt("history.memory-mb", 128)) * 1024L * 1024L,
                 Math.clamp(config.getInt("clipboard.range", 32), 1, 128),
-                Math.clamp(config.getInt("clipboard.confirm-delay-ticks", 8), 4, 60)
+                Math.clamp(config.getInt("clipboard.confirm-delay-ticks", 8), 4, 60),
+                Math.clamp(config.getInt("brush.max-radius", 12), 1, 48),
+                Math.clamp(config.getInt("brush.cooldown-ticks", 6), 0, 1200),
+                config.getBoolean("brush.preview", true)
         );
     }
 }

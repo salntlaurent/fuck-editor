@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Supplier;
 import java.util.function.Consumer;
+import salntlaurent.fuckeditor.brush.Terrain;
 import salntlaurent.fuckeditor.clipboard.Clipboard;
 import salntlaurent.fuckeditor.clipboard.Transfer;
 import salntlaurent.fuckeditor.config.Messages;
@@ -77,15 +78,7 @@ public final class EditQueue implements Runnable {
 
     public boolean transfer(Player player, Transfer transfer, Consumer<Clipboard> store) {
         var area = transfer.area();
-        if (outsideWorld(player, area)) {
-            messages.send(player, "paste-outside");
-            return false;
-        }
-        if (!area.fits(settings.maxVolume(), settings.maxChunks())) {
-            messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
-            return false;
-        }
-        if (!available(player)) return false;
+        if (!canEdit(player, area, "paste-outside")) return false;
         var plan = CompletableFuture.supplyAsync(() -> new Plan(Plan.prepare(area, Plan.Shape.SET).sections(),
                 new ClipboardSnapshot(transfer, store)), worker);
         jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), transfer.kind(), plan));
@@ -95,6 +88,26 @@ public final class EditQueue implements Runnable {
             case PASTE -> "paste-start";
         });
         return true;
+    }
+
+    public void brush(Player player, Terrain terrain) {
+        var area = terrain.area();
+        if (!canEdit(player, area, "height")) return;
+        var plan = CompletableFuture.supplyAsync(() -> new Plan(Plan.prepare(area, Plan.Shape.SET).sections(),
+                new TerrainSnapshot(terrain, worker)), worker);
+        jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), plan));
+    }
+
+    private boolean canEdit(Player player, Bounds area, String outside) {
+        if (outsideWorld(player, area)) {
+            messages.send(player, outside);
+            return false;
+        }
+        if (!area.fits(settings.maxVolume(), settings.maxChunks())) {
+            messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
+            return false;
+        }
+        return available(player);
     }
 
     public boolean available(Player player) {
@@ -171,7 +184,6 @@ public final class EditQueue implements Runnable {
                 idle++;
                 continue;
             }
-            idle = 0;
             int batch = Math.min(remaining, 256);
             remaining -= batch;
             EditJob.Status status;
@@ -184,7 +196,8 @@ public final class EditQueue implements Runnable {
                 messages.send(player, "failed", "count", job.changed);
                 continue;
             }
-            if (status == EditJob.Status.MORE) {
+            idle = status == EditJob.Status.WAITING ? idle + 1 : 0;
+            if (status == EditJob.Status.MORE || status == EditJob.Status.WAITING) {
                 jobs.addLast(job);
                 continue;
             }
@@ -192,8 +205,9 @@ public final class EditQueue implements Runnable {
             if (status != EditJob.Status.DONE) {
                 job.updates.flush(player.getLevel());
                 String key = switch (status) {
-                    case PROTECTED -> job.kind == null ? "move-protected" : "clipboard-protected";
-                    case CONFLICT -> job.kind == null ? "move-conflict" : "clipboard-conflict";
+                    case PROTECTED -> job.future.join().snapshot() instanceof MoveSnapshot ? "move-protected" : "clipboard-protected";
+                    case CONFLICT -> job.kind != null ? "clipboard-conflict"
+                            : job.future.join().snapshot() instanceof TerrainSnapshot ? "brush-conflict" : "move-conflict";
                     case ROTATION -> "clipboard-rotation";
                     default -> "unloaded";
                 };

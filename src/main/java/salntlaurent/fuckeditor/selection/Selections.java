@@ -115,9 +115,13 @@ public final class Selections implements Listener {
         }
     }
 
-    private boolean wand(Player player, Item item) {
+    public static boolean isWand(Item item) {
         return item != null && item.getId() == ItemID.WOODEN_AXE && item.hasCompoundTag()
-                && item.getNamedTag().contains(TAG) && real(player) && player.hasPermission("fuckeditor.selection");
+                && item.getNamedTag().contains(TAG);
+    }
+
+    private boolean wand(Player player, Item item) {
+        return isWand(item) && real(player) && player.hasPermission("fuckeditor.selection");
     }
 
     @EventHandler(ignoreCancelled = true)

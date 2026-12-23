@@ -14,3 +14,7 @@ history:
 clipboard:
   range: 32
   confirm-delay-ticks: 8
+brush:
+  max-radius: 12
+  cooldown-ticks: 6
+  preview: true
