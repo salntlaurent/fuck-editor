@@ -61,7 +61,7 @@ final class EditJob {
         this.updates = new ChunkUpdates(owner);
     }
 
-    enum Status { MORE, WAITING, DONE, UNLOADED, CONFLICT }
+    enum Status { MORE, WAITING, DONE, EMPTY, UNLOADED, CONFLICT }
 
     Move selectionMove() {
         Move move = applied.selectionMove();

@@ -65,7 +65,7 @@ public final class ClipboardService implements Listener, Runnable {
         return previews.containsKey(player.getUniqueId());
     }
 
-    void capture(Player player, boolean cut) {
+    void capture(Player player, Transfer.Kind kind) {
         UUID id = player.getUniqueId();
         if (previews.containsKey(id)) {
             messages.send(player, "paste-active");
@@ -78,7 +78,7 @@ public final class ClipboardService implements Listener, Runnable {
         }
         Point hit = Aim.trace(player, settings.previewRange()).hit();
         Point anchor = hit != null && bounds.contains(hit.x(), hit.y(), hit.z()) ? hit : Point.base(bounds);
-        queue.transfer(player, Transfer.capture(bounds, anchor, cut), copy -> buffers.put(id, copy));
+        queue.transfer(player, Transfer.capture(bounds, anchor, kind), copy -> buffers.put(id, copy));
     }
 
     void paste(Player player) {

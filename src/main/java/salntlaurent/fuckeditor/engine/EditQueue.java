@@ -79,11 +79,11 @@ public final class EditQueue implements Runnable {
     public boolean transfer(Player player, Transfer transfer, Consumer<Clipboard> store) {
         var area = transfer.area();
         if (!canEdit(player, area, "paste-outside")) return false;
-        var plan = CompletableFuture.supplyAsync(() -> new Plan(Plan.prepare(area, Plan.Shape.SET).sections(),
-                new ClipboardSnapshot(transfer, store)), worker);
+        var plan = CompletableFuture.supplyAsync(() -> ClipboardSnapshot.prepare(transfer, store), worker);
         jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), transfer.kind(), plan));
         messages.send(player, switch (transfer.kind()) {
             case COPY -> "copy-start";
+            case COMPRESS -> "compress-start";
             case CUT -> "cut-start";
             case PASTE -> "paste-start";
         });
@@ -138,6 +138,7 @@ public final class EditQueue implements Runnable {
         if (job.kind != null) {
             String key = switch (job.kind) {
                 case COPY -> "copy-done";
+                case COMPRESS -> "compress-done";
                 case CUT -> "cut-done";
                 case PASTE -> "paste-done";
             };
@@ -206,6 +207,7 @@ public final class EditQueue implements Runnable {
             if (status != EditJob.Status.DONE) {
                 job.updates.flush(player.getLevel());
                 String key = switch (status) {
+                    case EMPTY -> "compress-empty";
                     case CONFLICT -> job.kind != null ? "clipboard-conflict"
                             : job.future.join().snapshot() instanceof TerrainSnapshot ? "brush-conflict" : "move-conflict";
                     default -> "unloaded";

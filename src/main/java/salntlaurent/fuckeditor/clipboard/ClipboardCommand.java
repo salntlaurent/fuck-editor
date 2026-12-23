@@ -37,8 +37,12 @@ public final class ClipboardCommand extends Command {
             messages.send(sender, "player");
         } else if (Selections.real(player) && testPermission(player)) {
             if (args.length == 0) {
-                if (getName().equals("paste")) service.paste(player);
-                else service.capture(player, getName().equals("cut"));
+                switch (getName()) {
+                    case "paste" -> service.paste(player);
+                    case "copy" -> service.capture(player, Transfer.Kind.COPY);
+                    case "compress" -> service.capture(player, Transfer.Kind.COMPRESS);
+                    case "cut" -> service.capture(player, Transfer.Kind.CUT);
+                }
             } else if (getName().equals("paste") && args.length == 1
                     && (args[0].equalsIgnoreCase("lock") || args[0].equalsIgnoreCase("confirm"))) {
                 service.pasteAction(player, args[0].equalsIgnoreCase("confirm"));

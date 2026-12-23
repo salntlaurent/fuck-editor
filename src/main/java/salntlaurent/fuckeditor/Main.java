@@ -43,7 +43,7 @@ public final class Main extends PluginBase {
         getServer().getPluginManager().registerEvents(brushes, this);
         commands.add(new BrushCommand(messages, brushes, settings.brushRadius()));
         if (settings.brushPreview()) getServer().getScheduler().scheduleRepeatingTask(this, brushes, 2);
-        for (String name : List.of("copy", "cut", "paste")) {
+        for (String name : List.of("copy", "compress", "cut", "paste")) {
             commands.add(new ClipboardCommand(name, messages, clipboard));
         }
         getServer().getPluginManager().registerEvents(selections, this);
