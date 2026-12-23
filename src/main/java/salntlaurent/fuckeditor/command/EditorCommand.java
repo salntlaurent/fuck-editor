@@ -7,6 +7,7 @@ import cn.nukkit.command.data.CommandParameter;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.engine.EditQueue;
 import salntlaurent.fuckeditor.engine.Plan;
+import salntlaurent.fuckeditor.history.History;
 import salntlaurent.fuckeditor.selection.Selections;
 import salntlaurent.fuckeditor.world.Blocks;
 import java.util.Locale;
@@ -25,11 +26,12 @@ public final class EditorCommand extends Command {
         this.selections = selections;
         this.queue = queue;
         this.blocks = blocks;
-        shape = switch (name) {
-            case "wand", "pos1", "pos2", "deselect" -> null;
-            default -> Plan.Shape.valueOf(name.toUpperCase(Locale.ROOT));
+        boolean selection = switch (name) {
+            case "wand", "pos1", "pos2", "deselect" -> true;
+            default -> false;
         };
-        setPermission(shape == null ? "fuckeditor.selection" : "fuckeditor.edit");
+        shape = selection || name.equals("undo") || name.equals("redo") ? null : Plan.Shape.valueOf(name.toUpperCase(Locale.ROOT));
+        setPermission(selection ? "fuckeditor.selection" : "fuckeditor.edit");
         setPermissionMessage(messages.chat("denied"));
         String argument = messages.text("argument");
         setUsage("/" + name + (shape == null ? "" : " <" + argument + ">"));
@@ -51,6 +53,8 @@ public final class EditorCommand extends Command {
                 case "wand" -> selections.give(player);
                 case "pos1", "pos2" -> selections.select(player, player, getName().equals("pos1"));
                 case "deselect" -> messages.send(player, selections.clear(player) ? "deselected" : "no-selection");
+                case "undo" -> queue.replay(player, History.Action.UNDO);
+                case "redo" -> queue.replay(player, History.Action.REDO);
             }
         } else {
             var bounds = selections.bounds(player);

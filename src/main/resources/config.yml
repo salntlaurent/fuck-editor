@@ -8,3 +8,6 @@ edit:
   milliseconds-per-tick: 3
   max-blocks-per-tick: 4096
   pause-below-tps: 17
+history:
+  max-steps: 20
+  memory-mb: 128

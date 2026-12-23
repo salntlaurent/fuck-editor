@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
+import salntlaurent.fuckeditor.history.History;
 import salntlaurent.fuckeditor.selection.Bounds;
 import salntlaurent.fuckeditor.selection.Selections;
 
@@ -16,24 +17,55 @@ public final class EditQueue implements Runnable {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("FuckEditor-plan").factory());
     private final Messages messages;
     private final Settings settings;
+    private final History history;
 
     public EditQueue(Settings settings, Messages messages) {
         this.settings = settings;
         this.messages = messages;
+        history = new History(settings.historyDepth(), settings.historyBytes());
     }
 
     public void submit(Player player, Bounds area, Plan.Shape shape, int target, String name) {
         if (!area.fits(settings.maxVolume(), settings.maxChunks())) {
             messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
-        } else if (jobs.stream().anyMatch(job -> job.owner.equals(player.getUniqueId()))) {
-            messages.send(player, "busy");
-        } else if (jobs.size() >= settings.maxJobs()) {
-            messages.send(player, "queue");
-        } else {
+        } else if (available(player)) {
             var plan = CompletableFuture.supplyAsync(() -> Plan.prepare(area, shape), worker);
             jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), target, plan));
             messages.send(player, "start", "block", name);
         }
+    }
+
+    private boolean available(Player player) {
+        if (jobs.stream().anyMatch(job -> job.owner.equals(player.getUniqueId()))) {
+            messages.send(player, "busy");
+            return false;
+        }
+        if (jobs.size() >= settings.maxJobs()) {
+            messages.send(player, "queue");
+            return false;
+        }
+        return true;
+    }
+
+    public void replay(Player player, History.Action action) {
+        if (!available(player)) return;
+        int world = player.getLevel().getId();
+        var entry = history.take(player.getUniqueId(), world, action);
+        if (entry == null) {
+            messages.send(player, action == History.Action.UNDO ? "undo-empty" : "redo-empty");
+            return;
+        }
+        jobs.add(new EditJob(player.getUniqueId(), world, action, entry));
+        messages.send(player, action == History.Action.UNDO ? "undo-start" : "redo-start");
+    }
+
+    private void done(Player player, EditJob job) {
+        String key = switch (job.action) {
+            case EDIT -> "done";
+            case UNDO -> "undo-done";
+            case REDO -> "redo-done";
+        };
+        messages.send(player, key, "count", job.changed, "skipped", job.skipped);
     }
 
     @Override
@@ -47,13 +79,14 @@ public final class EditQueue implements Runnable {
             Player player = server.getPlayer(job.owner).orElse(null);
             if (!Selections.real(player) || player.getLevel().getId() != job.world || !player.hasPermission("fuckeditor.edit")) {
                 job.future.cancel(false);
+                if (!job.updates.waiting()) job.save(history);
                 job.updates.flush(server.getLevel(job.world));
                 if (Selections.real(player)) messages.send(player, "failed", "count", job.changed);
                 continue;
             }
             if (job.updates.waiting()) {
                 if (job.updates.sent(player)) {
-                    messages.send(player, "done", "count", job.changed, "skipped", job.skipped);
+                    done(player, job);
                 } else if (job.updates.timedOut(server.getTick())) {
                     messages.send(player, "sync-pending", "count", job.changed, "skipped", job.skipped);
                 } else {
@@ -70,26 +103,29 @@ public final class EditQueue implements Runnable {
             idle = 0;
             int batch = Math.min(remaining, 256);
             remaining -= batch;
+            EditJob.Status status;
             try {
-                switch (job.apply(player.getLevel(), batch, deadline)) {
-                    case MORE -> jobs.addLast(job);
-                    case UNLOADED -> {
-                        job.updates.flush(player.getLevel());
-                        messages.send(player, "unloaded", "count", job.changed);
-                    }
-                    case DONE -> {
-                        if (job.changed == 0) {
-                            messages.send(player, "done", "count", job.changed, "skipped", job.skipped);
-                        } else {
-                            job.updates.finish(player.getLevel(), server.getTick());
-                            jobs.addLast(job);
-                        }
-                    }
-                }
+                status = job.apply(player.getLevel(), batch, deadline);
             } catch (RuntimeException error) {
+                if (!job.save(history)) messages.send(player, "history-full");
                 job.updates.flush(player.getLevel());
                 server.getLogger().logException(error);
                 messages.send(player, "failed", "count", job.changed);
+                continue;
+            }
+            if (status == EditJob.Status.MORE) {
+                jobs.addLast(job);
+                continue;
+            }
+            if (!job.save(history)) messages.send(player, "history-full");
+            if (status == EditJob.Status.UNLOADED) {
+                job.updates.flush(player.getLevel());
+                messages.send(player, "unloaded", "count", job.changed);
+            } else if (job.changed == 0) {
+                done(player, job);
+            } else {
+                job.updates.finish(player.getLevel(), server.getTick());
+                jobs.addLast(job);
             }
         }
     }

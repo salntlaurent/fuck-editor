@@ -12,7 +12,9 @@ public record Settings(
         int maxJobs,
         long tickBudgetNanos,
         int maxBlocksPerTick,
-        int pauseBelowTps
+        int pauseBelowTps,
+        int historyDepth,
+        long historyBytes
 ) {
     public static Settings load(PluginBase plugin) {
         plugin.saveDefaultConfig();
@@ -26,7 +28,9 @@ public record Settings(
                 Math.clamp(config.getInt("edit.max-jobs", 8), 1, 32),
                 TimeUnit.MILLISECONDS.toNanos(milliseconds),
                 Math.max(1, config.getInt("edit.max-blocks-per-tick", 4096)),
-                Math.clamp(config.getInt("edit.pause-below-tps", 17), 0, 20)
+                Math.clamp(config.getInt("edit.pause-below-tps", 17), 0, 20),
+                Math.clamp(config.getInt("history.max-steps", 20), 1, 1000),
+                Math.max(1, config.getInt("history.memory-mb", 128)) * 1024L * 1024L
         );
     }
 }
