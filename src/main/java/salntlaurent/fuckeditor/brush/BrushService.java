@@ -62,10 +62,18 @@ public final class BrushService implements Listener, Runnable {
 
     private boolean ensureBrush(Player player) {
         var inventory = player.getInventory();
-        if (inventory.getContents().values().stream().anyMatch(BrushService::isBrush)) return true;
+        String name = messages.text("brush-tool-name");
+        for (var entry : inventory.getContents().entrySet()) {
+            Item item = entry.getValue();
+            if (!isBrush(item)) continue;
+            if (!name.equals(item.getCustomName())) {
+                inventory.setItem(entry.getKey(), item.clone().setCustomName(name));
+            }
+            return true;
+        }
         Item shovel = new ItemShovelWood();
         shovel.setNamedTag(new CompoundTag().putByte(TAG, 1));
-        shovel.setCustomName(messages.text("brush-name"));
+        shovel.setCustomName(name);
         return inventory.addItem(shovel).length == 0;
     }
 
