@@ -35,6 +35,9 @@ final class StructureImport {
                 byte[] bytes = decoded.readNBytes(max + 1);
                 if (bytes.length > max) throw new IOException();
                 var root = NbtFiles.read(bytes, bedrock);
+                if (file.toString().toLowerCase(Locale.ROOT).endsWith(".litematic")) {
+                    return new LitematicImport(palette, limit).read(root);
+                }
                 if (bedrock) bedrock(root);
                 else sponge(root.containsKey("Schematic") ? root.getCompound("Schematic") : root);
             }

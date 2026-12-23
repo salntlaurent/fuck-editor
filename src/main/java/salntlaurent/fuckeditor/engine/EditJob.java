@@ -131,7 +131,7 @@ final class EditJob {
             if (tile != null) TileData.place(chunk, wx, y, wz, current, currentData);
             return false;
         }
-        if (tile != null || create) {
+        if (tile != null || create || nextData != null) {
             updates.requireResend();
             var installed = TileData.capture(chunk.getTile(x, y, z));
             if (undo) before = installed;

@@ -56,7 +56,7 @@ final class SchematicStore {
         int dot = filename.lastIndexOf('.');
         if (dot < 1 || !valid(filename.substring(0, dot))) return false;
         String suffix = filename.substring(dot);
-        return suffix.equalsIgnoreCase(".schem") || suffix.equalsIgnoreCase(".mcstructure");
+        return suffix.equalsIgnoreCase(".schem") || suffix.equalsIgnoreCase(".mcstructure") || suffix.equalsIgnoreCase(".litematic");
     }
 
     List<String> imports() throws IOException {
