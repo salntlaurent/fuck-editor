@@ -1,6 +1,6 @@
 # FuckEditor
 
-**Ядро** — [Lumi](https://github.com/KoshakMineDEV/Lumi) для Minecraft Bedrock Edition.
+**Ядро** — [Lumi](https://github.com/KoshakMineDEV/Lumi)
 
 **Доступ** — `fuckeditor.use` открывает все команды и инструменты. По умолчанию право есть только у операторов.
 
