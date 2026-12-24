@@ -5,6 +5,7 @@ import cn.nukkit.command.Command;
 import cn.nukkit.command.CommandSender;
 import cn.nukkit.command.data.CommandEnum;
 import cn.nukkit.command.data.CommandParameter;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.selection.Selections;
 import java.util.Map;
@@ -17,7 +18,7 @@ public final class ClipboardCommand extends Command {
         super(name, messages.text("commands." + name));
         this.messages = messages;
         this.service = service;
-        setPermission("fuckeditor.edit");
+        setPermission(Main.PERMISSION);
         setPermissionMessage(messages.chat("denied"));
         if (name.equals("paste")) {
             setUsage("/paste [lock|confirm]");

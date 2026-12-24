@@ -5,6 +5,7 @@ import cn.nukkit.command.Command;
 import cn.nukkit.command.CommandSender;
 import cn.nukkit.command.data.CommandEnum;
 import cn.nukkit.command.data.CommandParameter;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.selection.Selections;
 import java.util.LinkedHashMap;
@@ -21,7 +22,7 @@ public final class BrushCommand extends Command {
         this.messages = messages;
         this.brushes = brushes;
         this.maxRadius = maxRadius;
-        setPermission("fuckeditor.edit");
+        setPermission(Main.PERMISSION);
         setPermissionMessage(messages.chat("denied"));
         String radius = messages.text("brush-radius");
         String strength = messages.text("brush-strength");

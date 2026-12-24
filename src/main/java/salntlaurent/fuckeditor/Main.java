@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Main extends PluginBase {
+    public static final String PERMISSION = "fuckeditor.use";
+
     private final List<Command> commands = new ArrayList<>();
     private Selections selections;
     private EditQueue queue;

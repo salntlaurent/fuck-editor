@@ -4,6 +4,7 @@ import cn.nukkit.Player;
 import cn.nukkit.command.Command;
 import cn.nukkit.command.CommandSender;
 import cn.nukkit.command.data.CommandParameter;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.engine.EditQueue;
 import salntlaurent.fuckeditor.engine.Plan;
@@ -26,15 +27,11 @@ public final class EditorCommand extends Command {
         this.selections = selections;
         this.queue = queue;
         this.blocks = blocks;
-        boolean selection = switch (name) {
-            case "wand", "pos1", "pos2", "deselect" -> true;
-            default -> false;
-        };
         shape = switch (name) {
             case "set", "walls", "faces" -> Plan.Shape.valueOf(name.toUpperCase(Locale.ROOT));
             default -> null;
         };
-        setPermission(selection ? "fuckeditor.selection" : "fuckeditor.edit");
+        setPermission(Main.PERMISSION);
         setPermissionMessage(messages.chat("denied"));
         String argument = messages.text("argument");
         setUsage("/" + name + (shape == null ? "" : " <" + argument + ">"));

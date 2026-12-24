@@ -16,6 +16,7 @@ import cn.nukkit.network.protocol.AnimatePacket;
 import cn.nukkit.network.protocol.InventoryTransactionPacket;
 import cn.nukkit.network.protocol.PlayerAuthInputPacket;
 import cn.nukkit.network.protocol.types.AuthInputAction;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
 import salntlaurent.fuckeditor.engine.EditQueue;
@@ -126,7 +127,7 @@ public final class ClipboardService implements Listener, Runnable {
     }
 
     private void click(Player player, Preview preview, boolean right, boolean sneak) {
-        if (!Selections.real(player) || !player.hasPermission("fuckeditor.edit") || player.getLevel().getId() != preview.world) {
+        if (!Selections.real(player) || !player.hasPermission(Main.PERMISSION) || player.getLevel().getId() != preview.world) {
             stop(player, false);
             return;
         }
@@ -202,7 +203,7 @@ public final class ClipboardService implements Listener, Runnable {
             Preview preview = previews.get(id);
             if (!Selections.real(player)) {
                 previews.remove(id);
-            } else if (player.getLevel().getId() != preview.world || !player.hasPermission("fuckeditor.edit")) {
+            } else if (player.getLevel().getId() != preview.world || !player.hasPermission(Main.PERMISSION)) {
                 stop(player, false);
             } else if (preview.useDue(tick)) {
                 click(player, preview, true, preview.sneakUse());

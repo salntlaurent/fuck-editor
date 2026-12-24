@@ -5,6 +5,7 @@ import cn.nukkit.command.Command;
 import cn.nukkit.command.CommandSender;
 import cn.nukkit.command.data.CommandEnum;
 import cn.nukkit.command.data.CommandParameter;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.engine.EditQueue;
 import salntlaurent.fuckeditor.selection.Selections;
@@ -29,7 +30,7 @@ public final class FigureCommand extends Command {
         this.messages = messages;
         this.queue = queue;
         this.blocks = blocks;
-        setPermission("fuckeditor.edit");
+        setPermission(Main.PERMISSION);
         setPermissionMessage(messages.chat("denied"));
         String block = messages.text("argument");
         String height = messages.text("figure-height");

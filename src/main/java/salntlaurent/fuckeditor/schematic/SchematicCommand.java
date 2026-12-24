@@ -6,6 +6,7 @@ import cn.nukkit.command.CommandSender;
 import cn.nukkit.command.data.CommandEnum;
 import cn.nukkit.command.data.CommandParamType;
 import cn.nukkit.command.data.CommandParameter;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.selection.Selections;
 import java.util.LinkedHashMap;
@@ -21,7 +22,7 @@ public final class SchematicCommand extends Command {
         super("schem", messages.text("commands.schem"));
         this.messages = messages;
         this.service = service;
-        setPermission("fuckeditor.edit");
+        setPermission(Main.PERMISSION);
         setPermissionMessage(messages.chat("denied"));
         setUsage(messages.text("schem-usage"));
         var forms = new LinkedHashMap<String, CommandParameter[]>();

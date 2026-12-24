@@ -12,6 +12,7 @@ import cn.nukkit.item.Item;
 import cn.nukkit.item.ItemID;
 import cn.nukkit.math.Vector3;
 import cn.nukkit.nbt.tag.CompoundTag;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.config.Messages;
 import java.util.HashMap;
 import java.util.Map;
@@ -140,7 +141,7 @@ public final class Selections implements Listener {
     }
 
     private boolean wand(Player player, Item item) {
-        return isWand(item) && real(player) && player.hasPermission("fuckeditor.selection");
+        return isWand(item) && real(player) && player.hasPermission(Main.PERMISSION);
     }
 
     @EventHandler(ignoreCancelled = true)

@@ -12,6 +12,7 @@ import cn.nukkit.item.Item;
 import cn.nukkit.item.ItemID;
 import cn.nukkit.item.ItemShovelWood;
 import cn.nukkit.nbt.tag.CompoundTag;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.clipboard.Aim;
 import salntlaurent.fuckeditor.clipboard.ClipboardService;
 import salntlaurent.fuckeditor.clipboard.Point;
@@ -115,7 +116,7 @@ public final class BrushService implements Listener, Runnable {
         if (event.getAction() != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return;
         Player player = event.getPlayer();
         Binding binding = bindings.get(player.getUniqueId());
-        if (binding == null || !Selections.real(player) || !player.hasPermission("fuckeditor.edit")
+        if (binding == null || !Selections.real(player) || !player.hasPermission(Main.PERMISSION)
                 || clipboard.previewing(player) || !isBrush(player.getInventory().getItemInHand())) return;
         event.setCancelled(true);
         int tick = player.getServer().getTick();
@@ -143,7 +144,7 @@ public final class BrushService implements Listener, Runnable {
         bindings.forEach((id, binding) -> {
             Player player = server.getPlayer(id).orElse(null);
             if (!Selections.real(player)) return;
-            if (clipboard.previewing(player) || !player.hasPermission("fuckeditor.edit")
+            if (clipboard.previewing(player) || !player.hasPermission(Main.PERMISSION)
                     || !isBrush(player.getInventory().getItemInHand())) {
                 hide(player, binding, true);
                 return;

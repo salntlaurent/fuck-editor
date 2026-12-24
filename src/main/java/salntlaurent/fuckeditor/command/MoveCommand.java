@@ -6,6 +6,7 @@ import cn.nukkit.command.CommandSender;
 import cn.nukkit.command.data.CommandEnum;
 import cn.nukkit.command.data.CommandParameter;
 import cn.nukkit.math.BlockFace;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.engine.EditQueue;
 import salntlaurent.fuckeditor.selection.Move;
@@ -25,7 +26,7 @@ public final class MoveCommand extends Command {
         this.messages = messages;
         this.selections = selections;
         this.queue = queue;
-        setPermission("fuckeditor.edit");
+        setPermission(Main.PERMISSION);
         setPermissionMessage(messages.chat("denied"));
         String count = messages.text("move-count");
         String direction = messages.text("move-direction");

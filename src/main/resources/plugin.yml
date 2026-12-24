@@ -3,7 +3,5 @@ main: salntlaurent.fuckeditor.Main
 version: 0.1.0-SNAPSHOT
 api: ["1.0.0"]
 permissions:
-  fuckeditor.selection:
-    default: op
-  fuckeditor.edit:
+  fuckeditor.use:
     default: op

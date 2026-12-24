@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Supplier;
 import java.util.function.Consumer;
+import salntlaurent.fuckeditor.Main;
 import salntlaurent.fuckeditor.brush.Terrain;
 import salntlaurent.fuckeditor.clipboard.Clipboard;
 import salntlaurent.fuckeditor.clipboard.Transfer;
@@ -161,7 +162,7 @@ public final class EditQueue implements Runnable {
         while (!jobs.isEmpty() && remaining > 0 && idle < jobs.size() && System.nanoTime() < deadline) {
             EditJob job = jobs.removeFirst();
             Player player = server.getPlayer(job.owner).orElse(null);
-            if (!Selections.real(player) || player.getLevel().getId() != job.world || !player.hasPermission("fuckeditor.edit")) {
+            if (!Selections.real(player) || player.getLevel().getId() != job.world || !player.hasPermission(Main.PERMISSION)) {
                 job.future.cancel(false);
                 if (!job.updates.waiting()) job.save(history);
                 job.updates.flush(server.getLevel(job.world));
