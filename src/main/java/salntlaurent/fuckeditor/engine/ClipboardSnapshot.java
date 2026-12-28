@@ -1,6 +1,5 @@
 package salntlaurent.fuckeditor.engine;
 
-import cn.nukkit.level.Level;
 import salntlaurent.fuckeditor.clipboard.BlockRotation;
 import salntlaurent.fuckeditor.clipboard.Clipboard;
 import salntlaurent.fuckeditor.clipboard.Transfer;
@@ -17,7 +16,7 @@ final class ClipboardSnapshot extends BlockSnapshot {
     private final Consumer<Clipboard> store;
     private final long[] original;
     private final Map<Long, Long> rotations = new HashMap<>();
-    private int cursor;
+    private final ChunkCursor positions;
     private boolean hasBlocks;
 
     static Plan prepare(Transfer transfer, Consumer<Clipboard> store) {
@@ -41,30 +40,32 @@ final class ClipboardSnapshot extends BlockSnapshot {
         this.transfer = transfer;
         this.store = store;
         area = transfer.area();
+        positions = new ChunkCursor(area);
         original = new long[Math.toIntExact(area.width() * area.height() * area.depth())];
     }
 
     @Override
     boolean ready() {
-        return cursor == original.length;
+        return positions.done();
     }
 
     @Override
-    EditJob.Status capture(Level level, int limit, long deadline) {
+    EditJob.Status capture(EditChunks chunks, int limit, long deadline) {
         int width = (int) area.width();
         int depth = (int) area.depth();
         while (!ready() && limit-- > 0 && System.nanoTime() < deadline) {
+            int cursor = positions.index();
             int x = cursor % width;
             int y = cursor / width / depth;
             int z = cursor / width % depth;
             boolean paste = transfer.kind() == Transfer.Kind.PASTE;
             long input = paste ? transfer.clipboard().block(x, y, z, transfer.turns()) : 0;
             if (input == BlockLayers.SKIP) {
-                cursor++;
+                positions.advance();
                 continue;
             }
-            long full = read(level, area.minX() + x, area.minY() + y, area.minZ() + z, tiles, cursor);
-            if (full == -1) return EditJob.Status.UNLOADED;
+            long full = read(chunks, area.minX() + x, area.minY() + y, area.minZ() + z, tiles, cursor);
+            if (full == -1) return chunks.pending();
             if (full == BlockLayers.SKIP && !paste) skipped++;
             if (transfer.ignoreAir()) {
                 if (full == 0) full = BlockLayers.SKIP;
@@ -75,7 +76,8 @@ final class ClipboardSnapshot extends BlockSnapshot {
                     full = BlockLayers.SKIP;
                 }
             }
-            original[cursor++] = full;
+            original[cursor] = full;
+            positions.advance();
         }
         if (ready() && transfer.kind() != Transfer.Kind.PASTE) {
             if (transfer.ignoreAir() && !hasBlocks) return EditJob.Status.EMPTY;

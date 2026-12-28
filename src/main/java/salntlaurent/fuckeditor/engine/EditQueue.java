@@ -204,6 +204,10 @@ public final class EditQueue implements Runnable {
                 messages.send(player, "failed", "count", job.changed);
                 continue;
             }
+            if (status == EditJob.Status.LOADING) {
+                jobs.addLast(job);
+                break;
+            }
             idle = status == EditJob.Status.WAITING ? idle + 1 : 0;
             if (status == EditJob.Status.MORE || status == EditJob.Status.WAITING) {
                 jobs.addLast(job);
@@ -216,7 +220,7 @@ public final class EditQueue implements Runnable {
                     case EMPTY -> "compress-empty";
                     case CONFLICT -> job.kind != null ? "clipboard-conflict"
                             : job.future.join().snapshot() instanceof TerrainSnapshot ? "brush-conflict" : "move-conflict";
-                    default -> "unloaded";
+                    default -> "chunk-timeout";
                 };
                 messages.send(player, key, "count", job.changed);
                 continue;

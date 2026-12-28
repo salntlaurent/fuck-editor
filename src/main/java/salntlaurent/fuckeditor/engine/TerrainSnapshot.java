@@ -1,6 +1,5 @@
 package salntlaurent.fuckeditor.engine;
 
-import cn.nukkit.level.Level;
 import salntlaurent.fuckeditor.brush.Terrain;
 import salntlaurent.fuckeditor.selection.Bounds;
 import java.util.concurrent.CompletableFuture;
@@ -13,12 +12,13 @@ final class TerrainSnapshot extends BlockSnapshot {
     private final long[] original;
     private CompletableFuture<long[]> calculation;
     private long[] result;
-    private int cursor;
+    private final ChunkCursor positions;
 
     TerrainSnapshot(Terrain terrain, Executor worker) {
         this.terrain = terrain;
         this.worker = worker;
         area = terrain.area();
+        positions = new ChunkCursor(area);
         original = new long[Math.toIntExact(area.width() * area.height() * area.depth())];
     }
 
@@ -28,7 +28,7 @@ final class TerrainSnapshot extends BlockSnapshot {
     }
 
     @Override
-    EditJob.Status capture(Level level, int limit, long deadline) {
+    EditJob.Status capture(EditChunks chunks, int limit, long deadline) {
         if (calculation != null) {
             if (!calculation.isDone()) return EditJob.Status.WAITING;
             result = calculation.join();
@@ -36,13 +36,15 @@ final class TerrainSnapshot extends BlockSnapshot {
         }
         int width = (int) area.width();
         int depth = (int) area.depth();
-        while (cursor < original.length && limit-- > 0 && System.nanoTime() < deadline) {
-            long full = read(level, area.minX() + cursor % width, area.minY() + cursor / width / depth,
+        while (!positions.done() && limit-- > 0 && System.nanoTime() < deadline) {
+            int cursor = positions.index();
+            long full = read(chunks, area.minX() + cursor % width, area.minY() + cursor / width / depth,
                     area.minZ() + cursor / width % depth);
-            if (full == -1) return EditJob.Status.UNLOADED;
-            original[cursor++] = full;
+            if (full == -1) return chunks.pending();
+            original[cursor] = full;
+            positions.advance();
         }
-        if (cursor == original.length) calculation = CompletableFuture.supplyAsync(() -> terrain.transform(original), worker);
+        if (positions.done()) calculation = CompletableFuture.supplyAsync(() -> terrain.transform(original), worker);
         return EditJob.Status.MORE;
     }
 

@@ -1,6 +1,5 @@
 package salntlaurent.fuckeditor.engine;
 
-import cn.nukkit.level.Level;
 import salntlaurent.fuckeditor.selection.Bounds;
 import salntlaurent.fuckeditor.selection.Move;
 import salntlaurent.fuckeditor.world.BlockLayers;
@@ -18,11 +17,12 @@ final class MoveSnapshot extends BlockSnapshot {
     private final int stepX;
     private final int stepY;
     private final int stepZ;
-    private int cursor;
+    private final ChunkCursor positions;
 
     MoveSnapshot(Move move) {
         this.move = move;
         Bounds from = move.from();
+        positions = new ChunkCursor(from);
         stepX = Math.abs(move.to().minX() - from.minX());
         stepY = Math.abs(move.to().minY() - from.minY());
         stepZ = Math.abs(move.to().minZ() - from.minZ());
@@ -31,26 +31,29 @@ final class MoveSnapshot extends BlockSnapshot {
     }
 
     boolean ready() {
-        return cursor == original.length;
+        return positions.done();
     }
 
-    EditJob.Status capture(Level level, int limit, long deadline) {
+    EditJob.Status capture(EditChunks chunks, int limit, long deadline) {
         Bounds from = move.from();
         Bounds to = move.to();
         int width = (int) from.width();
         int depth = (int) from.depth();
         while (!ready() && limit-- > 0 && System.nanoTime() < deadline) {
+            int cursor = positions.index();
             int x = cursor % width;
             int z = cursor / width % depth;
             int y = cursor / width / depth;
-            long a = read(level, from.minX() + x, from.minY() + y, from.minZ() + z, tiles, cursor);
-            long b = read(level, to.minX() + x, to.minY() + y, to.minZ() + z, destinationTiles, cursor);
-            if (a == -1 || b == -1) return EditJob.Status.UNLOADED;
+            long a = read(chunks, from.minX() + x, from.minY() + y, from.minZ() + z, tiles, cursor);
+            if (a == -1) return chunks.pending();
+            long b = read(chunks, to.minX() + x, to.minY() + y, to.minZ() + z, destinationTiles, cursor);
+            if (b == -1) return chunks.pending();
             if (a == BlockLayers.SKIP || b == BlockLayers.SKIP) {
                 blocked.set(chain(to.minX() + x, to.minY() + y, to.minZ() + z));
             }
             original[cursor] = a;
-            destination[cursor++] = b;
+            destination[cursor] = b;
+            positions.advance();
         }
         return EditJob.Status.MORE;
     }

@@ -25,7 +25,7 @@ final class EditJob {
     final Transfer.Kind kind;
     int changed;
     int skipped;
-    private int checked;
+    private EditChunks chunks;
     private int index;
     private int word;
     private boolean complete;
@@ -65,7 +65,7 @@ final class EditJob {
         this.updates = new ChunkUpdates(owner);
     }
 
-    enum Status { MORE, WAITING, DONE, EMPTY, UNLOADED, CONFLICT }
+    enum Status { MORE, WAITING, LOADING, DONE, EMPTY, UNLOADED, CONFLICT }
 
     Move selectionMove() {
         Move move = applied.selectionMove();
@@ -175,21 +175,17 @@ final class EditJob {
     Status apply(Level level, int limit, long deadline) {
         Plan plan = future.join();
         var sections = plan.sections();
-        while (checked < sections.size()) {
-            var s = sections.get(checked++);
-            if (level.getChunkIfLoaded(s.x(), s.z()) == null) return Status.UNLOADED;
-            if (System.nanoTime() >= deadline) return Status.MORE;
-        }
+        if (chunks == null) chunks = new EditChunks(level);
         var snapshot = plan.snapshot();
         if (snapshot != null && !snapshot.ready()) {
-            Status result = snapshot.capture(level, limit, deadline);
+            Status result = snapshot.capture(chunks, limit, deadline);
             if (result == Status.DONE || kind == Transfer.Kind.CUT) skipped = snapshot.skipped;
             return result;
         }
         while (index < sections.size()) {
             var s = sections.get(index);
-            var chunk = level.getChunkIfLoaded(s.x(), s.z());
-            if (chunk == null) return Status.UNLOADED;
+            var chunk = chunks.get(s.x(), s.z());
+            if (chunk == null) return chunks.pending();
             while (word < 64) {
                 long bits = s.mask()[word];
                 while (bits != 0) {
