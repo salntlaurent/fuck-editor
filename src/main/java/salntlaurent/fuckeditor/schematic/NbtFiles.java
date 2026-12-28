@@ -65,7 +65,7 @@ final class NbtFiles {
             case 9 -> {
                 int element = input.get();
                 int count = input.getInt();
-                if (count < 0 || count > 4_194_304) throw new IOException();
+                if (count < 0 || element != 3 && count > 1_000_000 - tags) throw new IOException();
                 if (element == 3) skip(count, 4);
                 else for (int i = 0; i < count; i++) value(element, depth + 1);
             }

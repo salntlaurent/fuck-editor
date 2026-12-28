@@ -24,14 +24,14 @@ final class StructureImport {
         this.limit = limit;
     }
 
-    Result read(Path file) throws IOException {
+    Result read(Path file, long maxBytes) throws IOException {
         boolean bedrock = file.toString().toLowerCase(Locale.ROOT).endsWith(".mcstructure");
         try (var stream = new BufferedInputStream(Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS))) {
             stream.mark(2);
             boolean gzip = stream.read() == 31 && stream.read() == 139;
             stream.reset();
             try (InputStream decoded = gzip ? new GZIPInputStream(stream) : stream) {
-                int max = 64 << 20;
+                int max = Math.toIntExact(Math.max(64L << 20, maxBytes));
                 byte[] bytes = decoded.readNBytes(max + 1);
                 if (bytes.length > max) throw new IOException();
                 var root = NbtFiles.read(bytes, bedrock);
@@ -61,9 +61,13 @@ final class StructureImport {
     private void sponge(NbtMap root) throws IOException {
         int version = root.getInt("Version");
         if (version < 1 || version > 3) throw new IOException();
-        allocate(Short.toUnsignedInt(root.getShort("Width")), Short.toUnsignedInt(root.getShort("Height")),
-                Short.toUnsignedInt(root.getShort("Length")));
         NbtMap section = version == 3 ? root.getCompound("Blocks") : root;
+        byte[] encoded = section.getByteArray(version == 3 ? "Data" : "BlockData");
+        int width = Short.toUnsignedInt(root.getShort("Width"));
+        int height = Short.toUnsignedInt(root.getShort("Height"));
+        int depth = Short.toUnsignedInt(root.getShort("Length"));
+        if ((long) width * height * depth > encoded.length) throw new IOException();
+        allocate(width, height, depth);
         var ids = new HashMap<Integer, Long>();
         var entries = section.getCompound("Palette");
         if (entries.isEmpty() || entries.size() > 65536) throw new IOException();
@@ -71,7 +75,7 @@ final class StructureImport {
             int id = entries.getInt(name);
             if (id < 0 || ids.put(id, palette.javaBlock(name)) != null) throw new IOException();
         }
-        var input = new ByteArrayInputStream(section.getByteArray(version == 3 ? "Data" : "BlockData"));
+        var input = new ByteArrayInputStream(encoded);
         for (int i = 0; i < blocks.length; i++) {
             Long state = ids.get(varint(input));
             if (state == null) throw new IOException();
@@ -103,7 +107,6 @@ final class StructureImport {
         if (root.getInt("format_version") != 1) throw new IOException();
         var size = (List<?>) root.get("size");
         if (size.size() != 3) throw new IOException();
-        allocate((int) size.get(0), (int) size.get(1), (int) size.get(2));
         var structure = root.getCompound("structure");
         var data = structure.getCompound("palette").getCompound("default");
         var entries = (List<?>) data.get("block_palette");
@@ -114,7 +117,11 @@ final class StructureImport {
         if (layers.size() < 1 || layers.size() > 2) throw new IOException();
         var first = (List<?>) layers.getFirst();
         var second = layers.size() == 2 ? (List<?>) layers.get(1) : List.of();
-        if (first.size() != blocks.length || !second.isEmpty() && second.size() != blocks.length) throw new IOException();
+        if (first.isEmpty() || !second.isEmpty() && second.size() != first.size()) throw new IOException();
+        int width = (int) size.get(0), height = (int) size.get(1), depth = (int) size.get(2);
+        if (width <= 0 || height <= 0 || depth <= 0 || width > first.size() / height / depth
+                || width * height * depth != first.size()) throw new IOException();
+        allocate(width, height, depth);
         for (int i = 0; i < blocks.length; i++) {
             int base = (int) first.get(i);
             int extra = second.isEmpty() ? -1 : (int) second.get(i);

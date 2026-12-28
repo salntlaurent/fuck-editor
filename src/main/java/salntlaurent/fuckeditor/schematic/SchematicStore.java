@@ -24,8 +24,8 @@ final class SchematicStore {
     SchematicStore(Path directory, Settings settings, Map<Integer, Integer> states) {
         this.directory = directory;
         palette = new ImportPalette(states);
-        maxVolume = Math.min(settings.maxVolume(), 4_194_304);
-        codec = new SchematicCodec(states, Math.min(settings.maxVolume(), 16_777_216));
+        maxVolume = (int) Math.min(Integer.MAX_VALUE - 8L, Runtime.getRuntime().maxMemory() / Long.BYTES);
+        codec = new SchematicCodec(states, maxVolume);
         limit = settings.schematicLimit();
         maxBytes = settings.schematicFileMb() * 1024L * 1024;
     }
@@ -86,9 +86,9 @@ final class SchematicStore {
             if (Files.size(file) > maxBytes) return new Result("schem-size");
             StructureImport.Result imported;
             try {
-                imported = new StructureImport(palette, maxVolume).read(file);
+                imported = new StructureImport(palette, maxVolume).read(file, maxBytes);
             } catch (IOException | RuntimeException error) {
-                return new Result("schem-invalid");
+                return new Result("schem-incompatible");
             }
             var saved = execute("save", target, "", imported.copy(), author);
             if (!saved.message().equals("schem-saved")) return saved;
@@ -130,7 +130,7 @@ final class SchematicStore {
                 try {
                     yield new Result(action.equals("info") ? "schem-info" : "schem-loaded", codec.read(source));
                 } catch (IOException error) {
-                    yield new Result("schem-invalid");
+                    yield new Result("schem-incompatible");
                 }
             }
             default -> throw new IllegalArgumentException();

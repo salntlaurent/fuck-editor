@@ -55,9 +55,7 @@ public final class EditQueue implements Runnable {
     }
 
     private void submit(Player player, Bounds area, Supplier<Plan> prepare, int target, String name, String start, boolean ignoreAir) {
-        if (!area.fits(settings.maxVolume(), settings.maxChunks())) {
-            messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
-        } else if (available(player)) {
+        if (canEdit(player, area, "height")) {
             var plan = CompletableFuture.supplyAsync(prepare, worker);
             jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), target, plan, ignoreAir));
             messages.send(player, start, "block", name);
@@ -68,9 +66,7 @@ public final class EditQueue implements Runnable {
         var level = player.getLevel();
         if (outsideWorld(player, move.to())) {
             messages.send(player, "move-outside");
-        } else if (!move.from().fits(settings.maxVolume(), settings.maxChunks()) || move.chunks() > settings.maxChunks()) {
-            messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
-        } else if (available(player)) {
+        } else if (canEdit(player, move.from(), move.chunks(), 2)) {
             var plan = CompletableFuture.supplyAsync(() -> Plan.prepare(move), worker);
             jobs.add(new EditJob(player.getUniqueId(), level.getId(), move, plan));
             messages.send(player, "move-start");
@@ -103,11 +99,22 @@ public final class EditQueue implements Runnable {
             messages.send(player, outside);
             return false;
         }
-        if (!area.fits(settings.maxVolume(), settings.maxChunks())) {
-            messages.send(player, "limit", "volume", settings.maxVolume(), "chunks", settings.maxChunks());
+        return canEdit(player, area, area.chunks(), 1);
+    }
+
+    private boolean canEdit(Player player, Bounds area, long chunks, int layers) {
+        if (!available(player)) return false;
+        long sections = chunks * ((area.maxY() >> 4) - (area.minY() >> 4) + 1L);
+        long maskBytes = sections * 64 * Long.BYTES;
+        if (!area.fits(Integer.MAX_VALUE - 8, Integer.MAX_VALUE)
+                || (maskBytes + area.width() * area.height() * area.depth() * Long.BYTES) * layers > Runtime.getRuntime().maxMemory()) {
+            messages.send(player, "edit-capacity");
             return false;
         }
-        return available(player);
+        if (!area.fits(settings.warnVolume(), settings.warnChunks()) || chunks > settings.warnChunks()) {
+            messages.send(player, "edit-warning", "volume", area.width() * area.height() * area.depth(), "chunks", chunks);
+        }
+        return true;
     }
 
     public boolean available(Player player) {

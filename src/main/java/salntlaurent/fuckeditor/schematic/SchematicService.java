@@ -112,6 +112,12 @@ public final class SchematicService implements Runnable, AutoCloseable {
             return;
         }
         if (data != null && !clipboard.load(player, previous, data.copy())) return;
+        if (data != null) {
+            var area = data.copy().relativeBounds();
+            if (!area.fits(settings.warnVolume(), settings.warnChunks())) {
+                messages.send(player, "edit-warning", "volume", area.width() * area.height() * area.depth(), "chunks", area.chunks());
+            }
+        }
         messages.send(player, result.message(), "name", name, "target", target,
                 "limit", settings.schematicLimit(), "mb", settings.schematicFileMb(), "skipped", result.skipped());
     }

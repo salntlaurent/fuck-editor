@@ -99,11 +99,11 @@ final class LitematicImport {
         long[] packed = region.getLongArray("BlockStates");
         int bits = Math.max(2, 32 - Integer.numberOfLeadingZeros(states.length - 1));
         BitSet placed = new BitSet(volume);
-        if (packed.length != (volume * bits + 63) / 64) throw new IOException();
+        if (packed.length != ((long) volume * bits + 63) / 64) throw new IOException();
         for (int i = 0; i < volume; i++) {
-            int bit = i * bits;
-            int word = bit >>> 6;
-            int shift = bit & 63;
+            long bit = (long) i * bits;
+            int word = (int) (bit >>> 6);
+            int shift = (int) (bit & 63);
             long value = packed[word] >>> shift;
             if (shift + bits > 64) value |= packed[word + 1] << (64 - shift);
             int id = (int) (value & ((1L << bits) - 1));
