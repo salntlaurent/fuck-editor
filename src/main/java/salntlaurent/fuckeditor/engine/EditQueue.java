@@ -181,6 +181,7 @@ public final class EditQueue implements Runnable {
             Player player = server.getPlayer(job.owner).orElse(null);
             if (!Selections.real(player) || player.getLevel().getId() != job.world || !player.hasPermission(Main.PERMISSION)) {
                 job.future.cancel(false);
+                job.releaseChunks();
                 if (!job.updates.waiting()) job.save(history);
                 job.updates.flush(server.getLevel(job.world));
                 if (Selections.real(player)) messages.send(player, "failed", "count", job.changed);
@@ -208,6 +209,7 @@ public final class EditQueue implements Runnable {
             try {
                 status = job.apply(player.getLevel(), batch, deadline);
             } catch (RuntimeException error) {
+                job.releaseChunks();
                 if (!job.save(history)) messages.send(player, "history-full");
                 job.updates.flush(player.getLevel());
                 server.getLogger().logException(error);
@@ -223,6 +225,7 @@ public final class EditQueue implements Runnable {
                 jobs.addLast(job);
                 continue;
             }
+            job.releaseChunks();
             if (!job.save(history)) messages.send(player, "history-full");
             if (status != EditJob.Status.DONE) {
                 job.updates.flush(player.getLevel());
@@ -247,7 +250,10 @@ public final class EditQueue implements Runnable {
 
     public void close() {
         worker.shutdownNow();
-        for (EditJob job : jobs) job.updates.flush(Server.getInstance().getLevel(job.world));
+        for (EditJob job : jobs) {
+            job.releaseChunks();
+            job.updates.flush(Server.getInstance().getLevel(job.world));
+        }
         jobs.clear();
     }
 }

@@ -180,10 +180,15 @@ final class EditJob {
         return true;
     }
 
+    void releaseChunks() {
+        if (chunks != null) chunks.close();
+    }
+
     Status apply(Level level, int limit, long deadline) {
         Plan plan = future.join();
         var sections = plan.sections();
         if (chunks == null) chunks = new EditChunks(level);
+        if (!chunks.resume()) return chunks.pending();
         var snapshot = plan.snapshot();
         if (snapshot != null && !snapshot.ready()) {
             Status result = snapshot.capture(chunks, limit, deadline);
