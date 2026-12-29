@@ -52,7 +52,7 @@ public record Settings(
                 Math.clamp(config.getInt("brush.cooldown-ticks", 6), 0, 1200),
                 config.getBoolean("brush.preview", true),
                 Math.clamp(config.getInt("schematics.max-files", 256), 1, 4096),
-                Math.clamp(config.getInt("schematics.max-file-mb", 16), 1, 128),
+                Math.max(1, config.getInt("schematics.max-file-mb", 16)),
                 Math.clamp(config.getInt("schematics.page-size", 10), 1, 30),
                 Math.clamp(config.getInt("destroy.max-chunks", 25), 1, 4096)
         );

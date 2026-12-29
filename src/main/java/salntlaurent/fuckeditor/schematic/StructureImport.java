@@ -38,9 +38,7 @@ final class StructureImport {
             boolean gzip = stream.read() == 31 && stream.read() == 139;
             stream.reset();
             try (InputStream decoded = gzip ? new GZIPInputStream(stream) : stream) {
-                int max = Math.toIntExact(Math.max(64L << 20, maxBytes));
-                byte[] bytes = decoded.readNBytes(max + 1);
-                if (bytes.length > max) throw new IOException();
+                byte[] bytes = readBytes(decoded, gzip, Files.size(file), maxBytes);
                 var root = NbtFiles.read(bytes, bedrock);
                 if (file.toString().toLowerCase(Locale.ROOT).endsWith(".litematic")) {
                     return new LitematicImport(palette, limit, direct).read(root);
@@ -57,6 +55,21 @@ final class StructureImport {
         }
         if (count == 0) throw new IOException();
         return new Result(new Clipboard(area, Point.base(area), blocks, tiles), skipped, count);
+    }
+
+    private static byte[] readBytes(InputStream input, boolean gzip, long size, long maxBytes) throws IOException {
+        if (size > maxBytes) throw new IOException();
+        int capacity = Integer.MAX_VALUE - 8;
+        if (gzip) {
+            int limit = (int) Math.min(capacity, Math.max(64L << 20, maxBytes));
+            byte[] data = input.readNBytes(limit);
+            if (input.read() != -1) throw new IOException();
+            return data;
+        }
+        if (size > capacity) throw new IOException();
+        byte[] data = new byte[(int) size];
+        if (input.readNBytes(data, 0, data.length) != data.length || input.read() != -1) throw new IOException();
+        return data;
     }
 
     private void allocate(int w, int h, int d) throws IOException {
