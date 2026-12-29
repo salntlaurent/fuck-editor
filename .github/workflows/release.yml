@@ -14,6 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -44,11 +45,17 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
         run: |
           tag="v$VERSION"
           if ! gh release view "$tag" > /dev/null 2>&1; then
+            range="$GITHUB_SHA"
+            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              range="$BEFORE..$GITHUB_SHA"
+            fi
+            git log --reverse --abbrev=7 --format='- %h %s' "$range" > "$RUNNER_TEMP/commits.md"
             gh release create "$tag" --draft --target "$GITHUB_SHA" --title "FuckEditor $VERSION" \
-              --notes "Сборка для Lumi 1.6.10 · [Команды](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md) · [Коммит](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)"
+              --notes-file "$RUNNER_TEMP/commits.md"
           fi
           if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]; then
             gh release upload "$tag" "$JAR" --clobber
