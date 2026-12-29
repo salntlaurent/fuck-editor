@@ -30,6 +30,12 @@ final class EditJob {
     private int word;
     private boolean complete;
     private boolean ignoreAir;
+    private java.util.function.IntPredicate destroy;
+
+    EditJob(UUID owner, int world, CompletableFuture<Plan> future, java.util.function.IntPredicate filter) {
+        this(owner, world, future);
+        destroy = filter;
+    }
 
     EditJob(UUID owner, int world, int target, CompletableFuture<Plan> future, boolean ignoreAir) {
         this(owner, world, History.Action.EDIT, null, new ChangeSet(target, null), future, null);
@@ -88,7 +94,8 @@ final class EditJob {
         int wz = (section.z() << 4) + z;
         long expected = snapshot == null ? 0 : snapshot.expected(wx, y, wz);
         if (kind == Transfer.Kind.CUT && expected == BlockLayers.SKIP) return true;
-        long current = reader.state(chunk, x, y, z, source != null || snapshot instanceof ClipboardSnapshot || snapshot instanceof MoveSnapshot);
+        if (destroy != null && !destroy.test(chunk.getFullBlock(x, y, z))) return true;
+        long current = reader.state(chunk, x, y, z, destroy != null || source != null || snapshot instanceof ClipboardSnapshot || snapshot instanceof MoveSnapshot);
         if (ignoreAir && current == 0) return true;
         if (expected == BlockLayers.SKIP || current == BlockLayers.SKIP) {
             skipped++;
@@ -103,7 +110,8 @@ final class EditJob {
         }
         long original = source == null ? current : source.previous();
         long target;
-        if (snapshot != null) target = snapshot.target(wx, y, wz);
+        if (destroy != null) target = BlockLayers.extra(current);
+        else if (snapshot != null) target = snapshot.target(wx, y, wz);
         else if (source != null) target = source.target();
         else target = applied.target();
         if (target == BlockLayers.SKIP) {

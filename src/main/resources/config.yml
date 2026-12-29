@@ -1,4 +1,6 @@
 language: eng
+destroy:
+  max-chunks: 25
 selection:
   outline: true
 edit:

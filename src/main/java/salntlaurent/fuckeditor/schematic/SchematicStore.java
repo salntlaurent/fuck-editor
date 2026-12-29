@@ -52,6 +52,10 @@ final class SchematicStore {
         return List.copyOf(scan().keySet());
     }
 
+    static boolean supported(String file) {
+        return external(file) || file.endsWith(".fes") && valid(file.substring(0, file.length() - 4));
+    }
+
     static boolean external(String filename) {
         int dot = filename.lastIndexOf('.');
         if (dot < 1 || !valid(filename.substring(0, dot))) return false;
@@ -77,7 +81,53 @@ final class SchematicStore {
         }
     }
 
+    private Result format(String source, String target, String author) throws IOException {
+        if (!supported(source) || !supported(target)) return new Result("schem-bad-name");
+        var files = scan();
+        Path input = directory.resolve(source);
+        Path output = directory.resolve(target);
+        if (!Files.isRegularFile(input, LinkOption.NOFOLLOW_LINKS)) return new Result("schem-missing");
+        if (Files.exists(output, LinkOption.NOFOLLOW_LINKS)) return new Result("schem-exists");
+        if (Files.size(input) > maxBytes) return new Result("schem-size");
+        if (target.endsWith(".fes")) {
+            if (files.containsKey(target.substring(0, target.length() - 4))) return new Result("schem-exists");
+            if (files.size() >= limit) return new Result("schem-limit");
+        }
+        Clipboard copy;
+        int skipped = 0;
+        var mapping = JavaPalette.direct(source, target) ? new JavaPalette() : null;
+        try {
+            if (source.endsWith(".fes")) {
+                copy = codec.read(input).copy();
+            } else {
+                var imported = new StructureImport(palette, maxVolume, mapping).read(input, maxBytes);
+                copy = imported.copy();
+                skipped = imported.skipped();
+            }
+        } catch (IOException | RuntimeException error) {
+            return new Result("schem-incompatible");
+        }
+        if (target.endsWith(".mcstructure")) {
+            var area = copy.relativeBounds();
+            if (area.width() * area.height() * area.depth() * 8L > maxBytes) return new Result("schem-size");
+        }
+        var temp = Files.createTempFile(directory, ".format-", ".tmp");
+        try {
+            if (target.endsWith(".fes")) codec.write(temp, copy, author);
+            else if (target.endsWith(".mcstructure")) new BedrockWriter(palette).write(temp, copy);
+            else new JavaWriter(mapping, palette).write(temp, copy, target, author);
+            if (Files.size(temp) > maxBytes) return new Result("schem-size");
+            Files.move(temp, output);
+            return new Result(mapping == null && JavaPalette.javaFile(target) ? "format-java" : "format-done", null, skipped);
+        } catch (SchematicCodec.UnsupportedState error) {
+            return new Result("schem-unsupported");
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
     Result execute(String action, String name, String target, Clipboard copy, String author) throws IOException {
+        if (action.equals("format")) return format(name, target, author);
         if (action.equals("import")) {
             if (!external(name) || !valid(target)) return new Result("schem-bad-name");
             if (scan().containsKey(target)) return new Result("schem-exists");

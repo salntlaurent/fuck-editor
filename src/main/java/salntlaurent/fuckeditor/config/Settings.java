@@ -23,7 +23,8 @@ public record Settings(
         boolean brushPreview,
         int schematicLimit,
         int schematicFileMb,
-        int schematicPageSize
+        int schematicPageSize,
+        int destroyChunks
 ) {
     public static Settings load(PluginBase plugin) {
         plugin.saveDefaultConfig();
@@ -52,7 +53,8 @@ public record Settings(
                 config.getBoolean("brush.preview", true),
                 Math.clamp(config.getInt("schematics.max-files", 256), 1, 4096),
                 Math.clamp(config.getInt("schematics.max-file-mb", 16), 1, 128),
-                Math.clamp(config.getInt("schematics.page-size", 10), 1, 30)
+                Math.clamp(config.getInt("schematics.page-size", 10), 1, 30),
+                Math.clamp(config.getInt("destroy.max-chunks", 25), 1, 4096)
         );
     }
 }

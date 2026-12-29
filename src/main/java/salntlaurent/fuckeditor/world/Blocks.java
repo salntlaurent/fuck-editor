@@ -19,6 +19,9 @@ public final class Blocks {
     private final Map<String, Integer> ids = new TreeMap<>();
     private final CommandEnum suggestions;
     private final Map<Integer, Integer> fingerprints = new HashMap<>();
+    private final Map<Integer, String> names = new HashMap<>();
+    private final Map<String, Integer> destroyIds = new HashMap<>();
+    private final CommandEnum destroySuggestions;
 
     public Blocks(boolean legacyIds) {
         Set<String> choices = new TreeSet<>();
@@ -35,6 +38,10 @@ public final class Blocks {
                     || !states.containsKey(canonical) || states.get(canonical) != states.get(full)) continue;
             Block block = Block.fromFullId(canonical);
             fingerprints.put(canonical, states.get(full));
+            names.put(canonical, name);
+            names.put(full, name);
+            destroyIds.putIfAbsent(name, canonical);
+            destroyIds.putIfAbsent(name.substring(10), canonical);
             if (block instanceof BlockEntityHolder<?>) continue;
             if (block instanceof BlockDoor || !legacyIds && ids.containsKey(name)) continue;
             boolean first = ids.putIfAbsent(name, canonical) == null;
@@ -63,6 +70,22 @@ public final class Blocks {
         ids.put("0", 0);
         choices.addAll(List.of("air", "minecraft:air", "0"));
         suggestions = new CommandEnum("FuckEditorBlock", List.copyOf(choices), true);
+        choices.addAll(destroyIds.keySet());
+        choices.removeAll(List.of("0", "0:0", "air", "minecraft:air"));
+        destroySuggestions = new CommandEnum("FuckEditorDestroyBlock", List.copyOf(choices), true);
+    }
+
+    public CommandEnum destroySuggestions() {
+        return destroySuggestions;
+    }
+
+    public java.util.function.IntPredicate destroyFilter(String input) {
+        String key = input.toLowerCase(Locale.ROOT);
+        Integer full = destroyIds.getOrDefault(key, resolve(key));
+        if (full == null || full == 0 || "minecraft:air".equals(names.get(full))) return null;
+        if (Character.isDigit(key.charAt(0)) && key.contains(":")) return state -> state == full;
+        String name = names.get(full);
+        return state -> name != null && name.equals(names.get(state));
     }
 
     public Map<Integer, Integer> fingerprints() {

@@ -19,7 +19,14 @@ final class StructureImport {
     private long[] blocks;
     private final Map<Integer, TileData> tiles = new HashMap<>();
 
+    private final JavaPalette direct;
+
     StructureImport(ImportPalette palette, int limit) {
+        this(palette, limit, null);
+    }
+
+    StructureImport(ImportPalette palette, int limit, JavaPalette direct) {
+        this.direct = direct;
         this.palette = palette;
         this.limit = limit;
     }
@@ -36,7 +43,7 @@ final class StructureImport {
                 if (bytes.length > max) throw new IOException();
                 var root = NbtFiles.read(bytes, bedrock);
                 if (file.toString().toLowerCase(Locale.ROOT).endsWith(".litematic")) {
-                    return new LitematicImport(palette, limit).read(root);
+                    return new LitematicImport(palette, limit, direct).read(root);
                 }
                 if (bedrock) bedrock(root);
                 else sponge(root.containsKey("Schematic") ? root.getCompound("Schematic") : root);
@@ -59,6 +66,7 @@ final class StructureImport {
     }
 
     private void sponge(NbtMap root) throws IOException {
+        if (direct != null) direct.version(root.getInt("DataVersion"));
         int version = root.getInt("Version");
         if (version < 1 || version > 3) throw new IOException();
         NbtMap section = version == 3 ? root.getCompound("Blocks") : root;
@@ -73,7 +81,7 @@ final class StructureImport {
         if (entries.isEmpty() || entries.size() > 65536) throw new IOException();
         for (String name : entries.keySet()) {
             int id = entries.getInt(name);
-            if (id < 0 || ids.put(id, palette.javaBlock(name)) != null) throw new IOException();
+            if (id < 0 || ids.put(id, direct == null ? palette.javaBlock(name) : direct.id(name)) != null) throw new IOException();
         }
         var input = new ByteArrayInputStream(encoded);
         for (int i = 0; i < blocks.length; i++) {
@@ -87,7 +95,10 @@ final class StructureImport {
                 var tag = (NbtMap) value;
                 int[] pos = tag.getIntArray("Pos");
                 if (pos.length != 3 || !area.contains(pos[0], pos[1], pos[2])) throw new IOException();
-                tile(area.index(pos[0], pos[1], pos[2]), version == 3 ? tag.getCompound("Data") : tag, true);
+                int index = area.index(pos[0], pos[1], pos[2]);
+                var data = version == 3 ? tag.getCompound("Data") : tag;
+                if (direct != null) direct.tile(index, tag.getString("Id", tag.getString("id")), data);
+                else tile(index, data, true);
             }
         }
     }

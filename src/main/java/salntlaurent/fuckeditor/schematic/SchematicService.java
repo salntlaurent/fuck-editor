@@ -34,6 +34,8 @@ public final class SchematicService implements Runnable, AutoCloseable {
     private volatile List<String> names = List.of();
     private volatile List<String> files = List.of();
     private int refreshTicks;
+    final CommandEnum sources = new CommandEnum("FuckEditorSources", () -> java.util.stream.Stream.concat(
+            names.stream().map(name -> name + ".fes"), files.stream()).toList());
     final CommandEnum imports = new CommandEnum("FuckEditorImports", () -> files);
     final CommandEnum suggestions = new CommandEnum("FuckEditorSchematics", () -> names);
 
@@ -51,13 +53,16 @@ public final class SchematicService implements Runnable, AutoCloseable {
             var current = store.names();
             var available = store.imports();
             replies.add(() -> {
+                boolean changed = !available.equals(files) || !current.equals(names);
                 if (!available.equals(files)) {
                     files = available;
                     imports.updateSoftEnum();
                 }
-                if (current.equals(names)) return;
-                names = current;
-                suggestions.updateSoftEnum();
+                if (!current.equals(names)) {
+                    names = current;
+                    suggestions.updateSoftEnum();
+                }
+                if (changed) sources.updateSoftEnum();
             });
             return true;
         } catch (IOException | RuntimeException error) {

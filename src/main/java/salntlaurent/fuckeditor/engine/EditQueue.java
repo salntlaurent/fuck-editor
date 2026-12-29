@@ -62,6 +62,16 @@ public final class EditQueue implements Runnable {
         }
     }
 
+    public void destroy(Player player, Bounds area, java.util.function.IntPredicate filter, String name) {
+        if (area.chunks() > settings.destroyChunks()) {
+            messages.send(player, "destroy-limit", "chunks", settings.destroyChunks());
+        } else if (canEdit(player, area, "height")) {
+            var plan = CompletableFuture.supplyAsync(() -> Plan.prepare(area, Plan.Shape.SET), worker);
+            jobs.add(new EditJob(player.getUniqueId(), player.getLevel().getId(), plan, filter));
+            messages.send(player, "destroy-start", "block", name, "chunks", area.chunks());
+        }
+    }
+
     public void move(Player player, Move move) {
         var level = player.getLevel();
         if (outsideWorld(player, move.to())) {

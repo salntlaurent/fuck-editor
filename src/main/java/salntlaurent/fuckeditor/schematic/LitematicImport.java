@@ -23,12 +23,16 @@ final class LitematicImport {
     private Bounds area;
     private long[] blocks;
 
-    LitematicImport(ImportPalette palette, int limit) {
+    private final JavaPalette direct;
+
+    LitematicImport(ImportPalette palette, int limit, JavaPalette direct) {
+        this.direct = direct;
         this.palette = palette;
         this.limit = limit;
     }
 
     StructureImport.Result read(NbtMap root) throws IOException {
+        if (direct != null) direct.version(root.getInt("MinecraftDataVersion"));
         var regions = root.getCompound("Regions");
         if (root.getInt("Version") < 2 || regions.isEmpty() || regions.size() > 4096) throw new IOException();
         long work = 0;
@@ -86,7 +90,7 @@ final class LitematicImport {
                 props.forEach((key, value) -> suffix.add(key + "=" + value));
                 name += suffix;
             }
-            states[i] = palette.javaBlock(name);
+            states[i] = direct == null ? palette.javaBlock(name) : direct.id(name);
         }
         return states;
     }
@@ -117,6 +121,7 @@ final class LitematicImport {
             blocks[index] = states[id];
             if (states[id] > 0) placed.set(i);
             tiles.remove(index);
+            if (direct != null) direct.tiles.remove(index);
         }
         if (region.get("TileEntities") instanceof List<?> entities) {
             for (Object value : entities) {
@@ -124,7 +129,9 @@ final class LitematicImport {
                 int x = tag.getInt("x"), y = tag.getInt("y"), z = tag.getInt("z");
                 if (x < 0 || x >= width || y < 0 || y >= box.height() || z < 0 || z >= depth) throw new IOException();
                 int index = area.index(box.minX() + x, box.minY() + y, box.minZ() + z);
-                if (placed.get((y * depth + z) * width + x)) tiles.put(index, ImportedTiles.convert(tag, true));
+                if (!placed.get((y * depth + z) * width + x)) continue;
+                if (direct != null) direct.tile(index, tag.getString("id"), tag);
+                else tiles.put(index, ImportedTiles.convert(tag, true));
             }
         }
     }

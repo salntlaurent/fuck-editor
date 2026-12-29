@@ -20,10 +20,19 @@ final class ImportPalette {
             Map.entry("cobblestone_stairs", "stone_stairs"), Map.entry("stone_stairs", "normal_stone_stairs"),
             Map.entry("snow", "snow_layer"), Map.entry("snow_block", "snow"), Map.entry("dirt_path", "grass_path"));
 
+    private final Map<Integer, NbtMap> vanilla = new HashMap<>();
+
+    NbtMap state(int full) throws SchematicCodec.UnsupportedState {
+        var state = vanilla.get(full);
+        if (state == null) throw new SchematicCodec.UnsupportedState();
+        return state;
+    }
+
     ImportPalette(Map<Integer, Integer> ids) {
         var mapping = BlockStateMapping.get();
         ids.forEach((full, hash) -> {
             var state = mapping.getState(hash).getVanillaState();
+            vanilla.put(full, state);
             variants.computeIfAbsent(state.getString("name"), k -> new ArrayList<>())
                     .add(new State(full, state.getCompound("states")));
         });

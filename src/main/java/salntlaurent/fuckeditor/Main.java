@@ -7,6 +7,8 @@ import salntlaurent.fuckeditor.brush.BrushService;
 import salntlaurent.fuckeditor.clipboard.ClipboardCommand;
 import salntlaurent.fuckeditor.clipboard.ClipboardService;
 import salntlaurent.fuckeditor.command.EditorCommand;
+import salntlaurent.fuckeditor.command.DestroyCommand;
+import salntlaurent.fuckeditor.schematic.FormatCommand;
 import salntlaurent.fuckeditor.command.MoveCommand;
 import salntlaurent.fuckeditor.config.Messages;
 import salntlaurent.fuckeditor.config.Settings;
@@ -39,6 +41,8 @@ public final class Main extends PluginBase {
         clipboard = new ClipboardService(settings, messages, selections, queue);
         schematics = new SchematicService(getDataFolder().toPath().resolve("schematics"), settings, messages, clipboard, blocks.fingerprints());
         commands.add(new SchematicCommand(messages, schematics));
+        commands.add(new FormatCommand(messages, schematics));
+        commands.add(new DestroyCommand(messages, selections, queue, blocks, settings.destroyChunks()));
         getServer().getScheduler().scheduleRepeatingTask(this, schematics, 1);
         getServer().getPluginManager().registerEvents(clipboard, this);
         BrushService brushes = new BrushService(settings, messages, selections, clipboard, queue);
