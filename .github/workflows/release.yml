@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Lumi 1.6.10
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/Lumi.jar" https://github.com/KoshakMineDEV/Lumi/releases/download/v1.6.10-915d27295eb16793823b7fa36d278fa768b22168/Lumi-1.6.10.jar
+          echo "7aedde0907ea7a14315ab35f70f01be3f6443b4615aa64b1996156748bea88f0  $RUNNER_TEMP/Lumi.jar" | sha256sum -c
+          mvn -B -ntp org.apache.maven.plugins:maven-install-plugin:3.1.3:install-file \
+            -Dfile="$RUNNER_TEMP/Lumi.jar" -DgroupId=com.koshakmine -DartifactId=Lumi \
+            -Dversion=1.6.10 -Dpackaging=jar -DgeneratePom=true
+
+      - name: Build release JAR
+        run: |
+          version="0.2.$((GITHUB_RUN_NUMBER + 1))"
+          sed -i "s/0.1.0-SNAPSHOT/$version/g; s/1.6.10-SNAPSHOT/1.6.10/g" pom.xml
+          sed -i "s/^version:.*/version: $version/" src/main/resources/plugin.yml
+          mvn -B -ntp clean verify
+          jar="target/FuckEditor-$version.jar"
+          unzip -p "$jar" plugin.yml | grep -Fx "version: $version"
+          unzip -tq "$jar"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "JAR=$jar" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "FuckEditor $VERSION" \
+              --notes "Сборка для Lumi 1.6.10 · [Команды](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md) · [Коммит](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)"
+          fi
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]; then
+            gh release upload "$tag" "$JAR" --clobber
+            gh release edit "$tag" --draft=false
+          fi
