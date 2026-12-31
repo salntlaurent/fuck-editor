@@ -19,6 +19,7 @@ import salntlaurent.fuckeditor.schematic.SchematicCommand;
 import salntlaurent.fuckeditor.schematic.SchematicService;
 import salntlaurent.fuckeditor.selection.Selections;
 import salntlaurent.fuckeditor.world.Blocks;
+import salntlaurent.fuckeditor.world.LeafDecayListener;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,10 +31,15 @@ public final class Main extends PluginBase {
     private EditQueue queue;
     private ClipboardService clipboard;
     private SchematicService schematics;
+    private LeafDecayListener leafDecay;
 
     @Override
     public void onEnable() {
         Settings settings = Settings.load(this);
+        if (settings.preventLeafDecay()) {
+            leafDecay = new LeafDecayListener();
+            getServer().getPluginManager().registerEvents(leafDecay, this);
+        }
         Messages messages = Messages.load(this, settings.language());
         Blocks blocks = new Blocks(settings.legacyIds());
         selections = new Selections(messages, settings.outline());
@@ -69,6 +75,10 @@ public final class Main extends PluginBase {
 
     @Override
     public void onDisable() {
+        if (leafDecay != null) {
+            getServer().getEventBus().unsubscribe(leafDecay);
+            leafDecay = null;
+        }
         if (schematics != null) schematics.close();
         if (queue != null) queue.close();
         if (clipboard != null) clipboard.close();

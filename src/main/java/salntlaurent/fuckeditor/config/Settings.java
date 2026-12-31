@@ -6,6 +6,7 @@ import java.util.concurrent.TimeUnit;
 
 public record Settings(
         String language,
+        boolean preventLeafDecay,
         boolean outline,
         boolean legacyIds,
         int warnVolume,
@@ -36,6 +37,7 @@ public record Settings(
         int milliseconds = Math.clamp(config.getInt("edit.milliseconds-per-tick", 3), 1, 40);
         return new Settings(
                 "ru".equalsIgnoreCase(config.getString("language", "eng").strip()) ? "ru" : "eng",
+                config.getBoolean("world.prevent-leaf-decay", true),
                 config.getBoolean("selection.outline", true),
                 config.getBoolean("edit.legacy-ids", false),
                 Math.max(1, config.getInt("edit.warn-volume", config.getInt("edit.max-volume", 1000000))),

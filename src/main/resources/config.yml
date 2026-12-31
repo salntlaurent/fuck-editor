@@ -1,4 +1,6 @@
 language: eng
+world:
+  prevent-leaf-decay: true
 destroy:
   max-chunks: 25
 selection:
