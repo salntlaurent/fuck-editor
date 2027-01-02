@@ -2,6 +2,7 @@ package salntlaurent.fuckeditor.config;
 
 import cn.nukkit.plugin.PluginBase;
 import cn.nukkit.utils.Config;
+import salntlaurent.fuckeditor.clipboard.AirMode;
 import java.util.concurrent.TimeUnit;
 
 public record Settings(
@@ -22,6 +23,7 @@ public record Settings(
         int brushRadius,
         int brushCooldown,
         boolean brushPreview,
+        AirMode airMode,
         int schematicLimit,
         int schematicFileMb,
         int schematicPageSize,
@@ -53,6 +55,7 @@ public record Settings(
                 Math.clamp(config.getInt("brush.max-radius", 12), 1, 48),
                 Math.clamp(config.getInt("brush.cooldown-ticks", 6), 0, 1200),
                 config.getBoolean("brush.preview", true),
+                AirMode.parse(config.getString("schematics.air-mode", "smart")),
                 Math.clamp(config.getInt("schematics.max-files", 256), 1, 4096),
                 Math.max(1, config.getInt("schematics.max-file-mb", 16)),
                 Math.clamp(config.getInt("schematics.page-size", 10), 1, 30),

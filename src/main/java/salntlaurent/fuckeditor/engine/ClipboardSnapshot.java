@@ -16,18 +16,19 @@ final class ClipboardSnapshot extends BlockSnapshot {
     private final Consumer<Clipboard> store;
     private final long[] original;
     private final Map<Long, Long> rotations = new HashMap<>();
-    private final ChunkCursor positions;
+    private final PlanCursor positions;
     private boolean hasBlocks;
 
     static Plan prepare(Transfer transfer, Consumer<Clipboard> store) {
-        var snapshot = new ClipboardSnapshot(transfer, store);
+        var area = transfer.area();
         var plan = transfer.kind() == Transfer.Kind.PASTE
-                ? Plan.prepare(transfer.area(), snapshot::pasteMask)
-                : Plan.prepare(transfer.area(), Plan.Shape.SET);
-        return new Plan(plan.sections(), snapshot);
+                ? Plan.prepare(area, (left, right, y, z) -> pasteMask(transfer, left, right, y, z))
+                : Plan.prepare(area, Plan.Shape.SET);
+        return new Plan(plan.sections(), new ClipboardSnapshot(transfer, store, new PlanCursor(plan.sections())));
     }
 
-    private int pasteMask(int left, int right, int y, int z) {
+    private static int pasteMask(Transfer transfer, int left, int right, int y, int z) {
+        Bounds area = transfer.area();
         int mask = 0;
         for (int x = left; x <= right; x++) {
             long input = transfer.clipboard().block(x - area.minX(), y - area.minY(), z - area.minZ(), transfer.turns());
@@ -36,11 +37,11 @@ final class ClipboardSnapshot extends BlockSnapshot {
         return mask;
     }
 
-    ClipboardSnapshot(Transfer transfer, Consumer<Clipboard> store) {
+    private ClipboardSnapshot(Transfer transfer, Consumer<Clipboard> store, PlanCursor positions) {
         this.transfer = transfer;
         this.store = store;
         area = transfer.area();
-        positions = new ChunkCursor(area);
+        this.positions = positions;
         original = new long[Math.toIntExact(area.width() * area.height() * area.depth())];
     }
 
@@ -51,20 +52,15 @@ final class ClipboardSnapshot extends BlockSnapshot {
 
     @Override
     EditJob.Status capture(EditChunks chunks, int limit, long deadline) {
-        int width = (int) area.width();
-        int depth = (int) area.depth();
+        boolean paste = transfer.kind() == Transfer.Kind.PASTE;
         while (!ready() && limit-- > 0 && System.nanoTime() < deadline) {
-            int cursor = positions.index();
-            int x = cursor % width;
-            int y = cursor / width / depth;
-            int z = cursor / width % depth;
-            boolean paste = transfer.kind() == Transfer.Kind.PASTE;
-            long input = paste ? transfer.clipboard().block(x, y, z, transfer.turns()) : 0;
-            if (input == BlockLayers.SKIP) {
-                positions.advance();
-                continue;
-            }
-            long full = read(chunks, area.minX() + x, area.minY() + y, area.minZ() + z, tiles, cursor);
+            var section = positions.section();
+            int local = positions.local();
+            int x = (section.x() << 4) + (local & 15);
+            int y = (section.y() << 4) + (local >> 8);
+            int z = (section.z() << 4) + ((local >> 4) & 15);
+            int cursor = area.index(x, y, z);
+            long full = read(chunks, x, y, z, tiles, cursor);
             if (full == -1) return chunks.pending();
             if (full == BlockLayers.SKIP && !paste) skipped++;
             if (transfer.ignoreAir()) {
@@ -72,6 +68,7 @@ final class ClipboardSnapshot extends BlockSnapshot {
                 if (full != BlockLayers.SKIP) hasBlocks = true;
             }
             if (paste && transfer.turns() != 0) {
+                long input = transfer.clipboard().block(x - area.minX(), y - area.minY(), z - area.minZ(), transfer.turns());
                 if (rotations.computeIfAbsent(input, id -> BlockRotation.rotate(id, transfer.turns())) < 0) {
                     full = BlockLayers.SKIP;
                 }

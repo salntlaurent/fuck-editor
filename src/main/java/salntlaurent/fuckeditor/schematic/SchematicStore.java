@@ -1,6 +1,7 @@
 package salntlaurent.fuckeditor.schematic;
 
 import salntlaurent.fuckeditor.clipboard.Clipboard;
+import salntlaurent.fuckeditor.clipboard.AirMode;
 import salntlaurent.fuckeditor.config.Settings;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -20,9 +21,11 @@ final class SchematicStore {
     private final long maxBytes;
     private final ImportPalette palette;
     private final int maxVolume;
+    private final AirMode airMode;
 
     SchematicStore(Path directory, Settings settings, Map<Integer, Integer> states) {
         this.directory = directory;
+        airMode = settings.airMode();
         palette = new ImportPalette(states);
         maxVolume = (int) Math.min(Integer.MAX_VALUE - 8L, Runtime.getRuntime().maxMemory() / Long.BYTES);
         codec = new SchematicCodec(states, maxVolume);
@@ -142,7 +145,8 @@ final class SchematicStore {
             }
             var saved = execute("save", target, "", imported.copy(), author);
             if (!saved.message().equals("schem-saved")) return saved;
-            return new Result("schem-imported", new SchematicCodec.Data(imported.copy(), author, java.time.Instant.now(), imported.count()), imported.skipped());
+            var data = new SchematicCodec.Data(imported.copy().withAirMode(airMode), author, java.time.Instant.now(), imported.count());
+            return new Result("schem-imported", data, imported.skipped());
         }
         if (!valid(name) || action.equals("rename") && !valid(target)) return new Result("schem-bad-name");
         var files = scan();
@@ -178,7 +182,10 @@ final class SchematicStore {
             case "load", "info" -> {
                 if (Files.size(source) > maxBytes) yield new Result("schem-size");
                 try {
-                    yield new Result(action.equals("info") ? "schem-info" : "schem-loaded", codec.read(source));
+                    var data = codec.read(source);
+                    if (action.equals("info")) yield new Result("schem-info", data);
+                    yield new Result("schem-loaded", new SchematicCodec.Data(data.copy().withAirMode(airMode),
+                            data.author(), data.created(), data.count()));
                 } catch (IOException error) {
                     yield new Result("schem-incompatible");
                 }

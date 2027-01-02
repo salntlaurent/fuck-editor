@@ -1,13 +1,17 @@
 package salntlaurent.fuckeditor.clipboard;
 
 import salntlaurent.fuckeditor.selection.Bounds;
+import salntlaurent.fuckeditor.world.BlockLayers;
 import salntlaurent.fuckeditor.world.TileData;
+import java.util.BitSet;
 import java.util.Map;
 
 public final class Clipboard {
     private final Bounds source;
     private final Point anchor;
     private final long[] blocks;
+    private final AirMode airMode;
+    private final BitSet exterior;
 
     private final Map<Integer, TileData> tiles;
 
@@ -16,10 +20,20 @@ public final class Clipboard {
     }
 
     public Clipboard(Bounds source, Point anchor, long[] blocks, Map<Integer, TileData> tiles) {
+        this(source, anchor, blocks, tiles, AirMode.KEEP);
+    }
+
+    private Clipboard(Bounds source, Point anchor, long[] blocks, Map<Integer, TileData> tiles, AirMode mode) {
+        airMode = mode;
+        exterior = mode == AirMode.SMART ? new ExteriorAir(source, blocks).find() : null;
         this.tiles = Map.copyOf(tiles);
         this.source = source;
         this.anchor = anchor;
         this.blocks = blocks;
+    }
+
+    public Clipboard withAirMode(AirMode mode) {
+        return airMode == mode ? this : new Clipboard(source, anchor, blocks, tiles, mode);
     }
 
     public Bounds relativeBounds() {
@@ -50,7 +64,9 @@ public final class Clipboard {
     }
 
     public long block(int x, int y, int z, int turns) {
-        return blocks[index(x, y, z, turns)];
+        int i = index(x, y, z, turns);
+        if (blocks[i] == 0 && (airMode == AirMode.IGNORE || exterior != null && exterior.get(i))) return BlockLayers.SKIP;
+        return blocks[i];
     }
 
     public Map<Integer, TileData> tiles() {

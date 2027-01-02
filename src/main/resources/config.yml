@@ -24,6 +24,7 @@ brush:
   cooldown-ticks: 6
   preview: true
 schematics:
+  air-mode: smart
   max-files: 256
   max-file-mb: 16
   page-size: 10
